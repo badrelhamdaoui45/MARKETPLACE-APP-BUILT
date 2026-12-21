@@ -35,6 +35,9 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
 
     const effectivelyFree = isFree || parseFloat(totalAmount) === 0;
     const isLoggedWithPhone = !!(user && !user.email && !profile?.email);
+    const isStripeEnabled = photographerSettings ? photographerSettings.stripe_enabled !== false : true;
+    const isBankTransferEnabled = Boolean(photographerSettings?.bank_transfer_enabled);
+    const hasAnyPaymentMethod = isStripeEnabled || isBankTransferEnabled;
 
     useEffect(() => {
         if (user) {
@@ -60,6 +63,18 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
 
             if (error) throw error;
             setPhotographerSettings(data);
+
+            // Auto-select an enabled payment method when settings load
+            if (data) {
+                const stripeOn = data.stripe_enabled !== false;
+                const bankOn = Boolean(data.bank_transfer_enabled);
+                setPaymentMethod((prev) => {
+                    if (prev === 'free') return prev;
+                    if (prev === 'stripe' && !stripeOn && bankOn) return 'bank_transfer';
+                    if (prev === 'bank_transfer' && !bankOn && stripeOn) return 'stripe';
+                    return prev;
+                });
+            }
         } catch (error) {
             console.error("Error fetching photographer settings:", error);
         }
@@ -138,6 +153,7 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                 setPaymentMethod('free');
                 setStep(3); // Skip Step 2 entirely
             } else {
+                await fetchPhotographerSettings();
                 setStep(2);
             }
 
@@ -349,19 +365,21 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                             <p className="step-desc">Select how you would like to pay for your photos.</p>
 
                             <div className="payment-options">
-                                <div
-                                    className={`payment-option ${paymentMethod === 'stripe' ? 'active' : ''}`}
-                                    onClick={() => setPaymentMethod('stripe')}
-                                >
-                                    <div className="option-icon"><CreditCard size={24} /></div>
-                                    <div className="option-text">
-                                        <h4>Credit Card</h4>
-                                        <p>Secure payment via Stripe</p>
+                                {isStripeEnabled && (
+                                    <div
+                                        className={`payment-option ${paymentMethod === 'stripe' ? 'active' : ''}`}
+                                        onClick={() => setPaymentMethod('stripe')}
+                                    >
+                                        <div className="option-icon"><CreditCard size={24} /></div>
+                                        <div className="option-text">
+                                            <h4>Credit Card</h4>
+                                            <p>Secure payment via Stripe</p>
+                                        </div>
+                                        <div className="option-check">{paymentMethod === 'stripe' && <CheckCircle size={20} />}</div>
                                     </div>
-                                    <div className="option-check">{paymentMethod === 'stripe' && <CheckCircle size={20} />}</div>
-                                </div>
+                                )}
 
-                                {photographerSettings?.bank_transfer_enabled && (
+                                {isBankTransferEnabled && (
                                     <div
                                         className={`payment-option ${paymentMethod === 'bank_transfer' ? 'active' : ''}`}
                                         onClick={() => setPaymentMethod('bank_transfer')}
@@ -373,6 +391,12 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                                         </div>
                                         <div className="option-check">{paymentMethod === 'bank_transfer' && <CheckCircle size={20} />}</div>
                                     </div>
+                                )}
+
+                                {!hasAnyPaymentMethod && (
+                                    <p className="hint-text" style={{ textAlign: 'center', padding: '1rem' }}>
+                                        No payment methods are currently enabled by this photographer.
+                                    </p>
                                 )}
                             </div>
 
@@ -445,6 +469,44 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                                                 {(() => {
                                                     const account = photographerSettings.bank_accounts[selectedBankIndex];
                                                     if (!account) return null;
+
+                                                    if (Array.isArray(account.fields)) {
+                                                        return (
+                                                            <div className="bank-details-grid">
+                                                                {account.bank_name && (
+                                                                    <div className="bank-detail-item">
+                                                                        <label>{t('checkout_bank_name')}</label>
+                                                                        <div className="detail-value-box">
+                                                                            <span>{account.bank_name}</span>
+                                                                            <button className="copy-btn-mini" onClick={() => handleCopyDetails(account.bank_name, 'bank_name')}>
+                                                                                {copied === 'bank_name' ? <Check size={14} /> : <Copy size={14} />}
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                                {account.fields
+                                                                    .filter((f) => f.label && f.value)
+                                                                    .map((field, idx) => {
+                                                                        const copyKey = `field-${field.id || idx}`;
+                                                                        return (
+                                                                            <div
+                                                                                key={field.id || idx}
+                                                                                className={`bank-detail-item ${field.key === 'rib' ? 'full-width' : ''}`}
+                                                                            >
+                                                                                <label>{field.label}</label>
+                                                                                <div className="detail-value-box">
+                                                                                    <span>{field.value}</span>
+                                                                                    <button className="copy-btn-mini" onClick={() => handleCopyDetails(field.value, copyKey)}>
+                                                                                        {copied === copyKey ? <Check size={14} /> : <Copy size={14} />}
+                                                                                    </button>
+                                                                                </div>
+                                                                            </div>
+                                                                        );
+                                                                    })}
+                                                            </div>
+                                                        );
+                                                    }
+
                                                     return (
                                                         <div className="bank-details-grid">
                                                             {account.bank_name && (
@@ -634,7 +696,7 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                             <Button
                                 className="flex-1 orange-btn"
                                 onClick={handleFinalConfirm}
-                                disabled={initializingPayment}
+                                disabled={initializingPayment || !hasAnyPaymentMethod}
                             >
                                 {initializingPayment ? 'Processing...' : (
                                     <>

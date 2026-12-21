@@ -67,6 +67,7 @@ export const AuthProvider = ({ children }) => {
                     *,
                     photographer_private_data(
                         stripe_account_id,
+                        stripe_enabled,
                         bank_details,
                         bank_transfer_enabled,
                         bank_name,

@@ -83,6 +83,41 @@ const BankDetails = ({ photogId }) => {
                     {(() => {
                         const account = details.bank_accounts[selectedBankIndex];
                         if (!account) return null;
+
+                        if (Array.isArray(account.fields)) {
+                            return (
+                                <div className="bank-details-mini-grid">
+                                    {account.bank_name && (
+                                        <div className="mini-detail">
+                                            <label>{t('bank_name') || 'Banque'}</label>
+                                            <div className="copyable-row">
+                                                <span>{account.bank_name}</span>
+                                                <button className="mini-copy-icon" onClick={() => handleCopy(account.bank_name, 'bn')}>
+                                                    {copied === 'bn' ? <Check size={12} /> : <Copy size={12} />}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {account.fields
+                                        .filter((f) => f.label && f.value)
+                                        .map((field, idx) => {
+                                            const copyKey = `field-${field.id || idx}`;
+                                            return (
+                                                <div key={field.id || idx} className={`mini-detail ${field.key === 'rib' ? 'full' : ''}`}>
+                                                    <label>{field.label}</label>
+                                                    <div className="copyable-row">
+                                                        <span>{field.value}</span>
+                                                        <button className="mini-copy-icon" onClick={() => handleCopy(field.value, copyKey)}>
+                                                            {copied === copyKey ? <Check size={12} /> : <Copy size={12} />}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                </div>
+                            );
+                        }
+
                         return (
                             <div className="bank-details-mini-grid">
                                 {account.bank_name && (

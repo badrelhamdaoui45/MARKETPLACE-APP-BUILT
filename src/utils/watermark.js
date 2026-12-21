@@ -7,75 +7,79 @@
  */
 export const watermarkImage = (file, text = "PREVIEW - PhotoMarket") => {
     return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            // Clean up object URL immediately to release browser memory
+            URL.revokeObjectURL(objectUrl);
 
-                // Set canvas dimensions to match image
-                canvas.width = img.width;
-                canvas.height = img.height;
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
 
-                // Draw original image
-                ctx.drawImage(img, 0, 0);
+            // Set canvas dimensions to match image
+            canvas.width = img.width;
+            canvas.height = img.height;
 
-                // Configure watermark style
-                // USER REQUEST: Repeating pattern logic based on uploaded reference (Re-applied)
+            // Draw original image
+            ctx.drawImage(img, 0, 0);
 
-                // Set font style
-                const fontSize = Math.floor(img.width * 0.05); // 5% of width
-                ctx.font = `bold ${fontSize}px sans-serif`;
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; // White with transparency
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
+            // Configure watermark style
+            // USER REQUEST: Repeating pattern logic based on uploaded reference (Re-applied)
 
-                // Add shadow for better visibility
-                ctx.shadowColor = 'rgba(0,0,0,0.5)';
-                ctx.shadowBlur = 4;
-                ctx.shadowOffsetX = 1;
-                ctx.shadowOffsetY = 1;
+            // Set font style
+            const fontSize = Math.floor(img.width * 0.05); // 5% of width
+            ctx.font = `bold ${fontSize}px sans-serif`;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; // White with transparency
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
 
-                // Pattern settings
-                const angle = -Math.PI / 4; // -45 degrees
-                const spacingX = img.width * 0.25; // Closer horizontal spacing
-                const spacingY = img.width * 0.25; // Closer vertical spacing
+            // Add shadow for better visibility
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = 1;
+            ctx.shadowOffsetY = 1;
 
-                // Calculate diagonal coverage
-                const diag = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
+            // Pattern settings
+            const angle = -Math.PI / 4; // -45 degrees
+            const spacingX = img.width * 0.25; // Closer horizontal spacing
+            const spacingY = img.width * 0.25; // Closer vertical spacing
 
-                ctx.save();
+            // Calculate diagonal coverage
+            const diag = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
 
-                // Loop through a large enough grid to cover the canvas at any rotation
-                for (let y = -diag; y < diag * 2; y += spacingY) {
-                    for (let x = -diag; x < diag * 2; x += spacingX) {
-                        ctx.save();
+            ctx.save();
 
-                        // Add offset for "brick" pattern look
-                        const offsetX = (Math.floor(y / spacingY) % 2 === 0) ? 0 : spacingX / 2;
+            // Loop through a large enough grid to cover the canvas at any rotation
+            for (let y = -diag; y < diag * 2; y += spacingY) {
+                for (let x = -diag; x < diag * 2; x += spacingX) {
+                    ctx.save();
 
-                        // Translate to position, then rotate
-                        ctx.translate(x + offsetX, y);
-                        ctx.rotate(angle);
-                        ctx.fillText(text.toUpperCase(), 0, 0);
+                    // Add offset for "brick" pattern look
+                    const offsetX = (Math.floor(y / spacingY) % 2 === 0) ? 0 : spacingX / 2;
 
-                        ctx.restore();
-                    }
+                    // Translate to position, then rotate
+                    ctx.translate(x + offsetX, y);
+                    ctx.rotate(angle);
+                    ctx.fillText(text.toUpperCase(), 0, 0);
+
+                    ctx.restore();
                 }
+            }
 
-                ctx.restore();
+            ctx.restore();
 
-                // Convert to Blob
-                canvas.toBlob((blob) => {
-                    if (blob) resolve(blob);
-                    else reject(new Error('Canvas to Blob failed'));
-                }, 'image/jpeg', 0.85);
-            };
-            img.onerror = reject;
-            img.src = e.target.result;
+            // Convert to Blob
+            canvas.toBlob((blob) => {
+                if (blob) resolve(blob);
+                else reject(new Error('Canvas to Blob failed'));
+            }, 'image/jpeg', 0.85);
         };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+
+        img.onerror = (err) => {
+            URL.revokeObjectURL(objectUrl);
+            reject(err);
+        };
+
+        img.src = objectUrl;
     });
 };

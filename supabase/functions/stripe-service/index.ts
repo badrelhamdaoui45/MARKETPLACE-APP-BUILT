@@ -46,7 +46,7 @@ serve(async (req) => {
             )
         }
 
-        const isPublicAction = ['create-checkout-session', 'get-download-urls'].includes(action)
+        const isPublicAction = ['create-checkout-session', 'get-download-urls', 'get-bank-details'].includes(action)
 
         if (!authHeader && !isPublicAction) {
             return new Response(JSON.stringify({ error: 'Missing Authorization header' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -65,7 +65,6 @@ serve(async (req) => {
                 console.error('Auth User Check Failed:', JSON.stringify(authError));
 
                 // Public-facing actions
-                const isPublicAction = ['create-checkout-session', 'get-download-urls'].includes(action)
                 if (!isPublicAction) {
                     return new Response(JSON.stringify({
                         error: `AUTH FAIL: ${authError?.message || 'No user found'}`,
@@ -108,20 +107,25 @@ serve(async (req) => {
         }
         // --- END AUTH ---
 
-        const stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY')
+        const nonStripeActions = ['get-bank-details', 'get-download-urls']
+        let stripe: any = null
 
-        if (!stripeSecretKey) {
-            console.error('Missing STRIPE_SECRET_KEY')
-            return new Response(
-                JSON.stringify({ error: 'STRIPE_SECRET_KEY is not set in Supabase Secrets' }),
-                { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
-            )
+        if (!nonStripeActions.includes(action)) {
+            const stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY')
+
+            if (!stripeSecretKey) {
+                console.error('Missing STRIPE_SECRET_KEY')
+                return new Response(
+                    JSON.stringify({ error: 'STRIPE_SECRET_KEY is not set in Supabase Secrets' }),
+                    { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
+                )
+            }
+
+            stripe = new Stripe(stripeSecretKey, {
+                apiVersion: '2022-11-15',
+                httpClient: Stripe.createFetchHttpClient(),
+            })
         }
-
-        const stripe = new Stripe(stripeSecretKey, {
-            apiVersion: '2022-11-15',
-            httpClient: Stripe.createFetchHttpClient(),
-        })
 
         let result
 
@@ -327,12 +331,12 @@ serve(async (req) => {
                 const { photographerId } = payload
                 const { data: details, error: dError } = await serviceClient
                     .from('photographer_private_data')
-                    .select('bank_details, bank_transfer_enabled, bank_name, account_holder, bank_code, account_number, rib, bank_accounts')
+                    .select('stripe_enabled, bank_details, bank_transfer_enabled, bank_name, account_holder, bank_code, account_number, rib, bank_accounts')
                     .eq('id', photographerId)
-                    .single()
+                    .maybeSingle()
 
-                if (dError || !details) throw new Error('Bank details not found for this photographer')
-                result = details
+                if (dError) throw new Error('Error fetching bank details: ' + dError.message)
+                result = details || { stripe_enabled: true, bank_transfer_enabled: false, bank_accounts: [] }
                 break
             }
 

@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS public.pricing_plans (
 INSERT INTO public.pricing_plans (id, name, price, upload_limit, commission_percent) VALUES
     ('00000000-0000-0000-0000-000000000001', 'Free', 0.00, 100, 15.00),
     ('00000000-0000-0000-0000-000000000002', 'Starter', 19.00, 1000, 10.00),
-    ('00000000-0000-0000-0000-000000000003', 'Premium', 49.00, 10000, 5.00)
+    ('00000000-0000-0000-0000-000000000003', 'Premium', 49.00, 50000, 5.00)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     price = EXCLUDED.price,

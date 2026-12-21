@@ -1,4 +1,29 @@
-const apiKey = "AIzaSyBvKSyUnfEk_rCiIeGxAcFuRZe7-KGONo4";
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load .env file manually in Node without external dependencies
+try {
+    const envPath = path.resolve(__dirname, '../.env');
+    if (fs.existsSync(envPath)) {
+        const envLines = fs.readFileSync(envPath, 'utf-8').split('\n');
+        for (const line of envLines) {
+            const parts = line.split('=');
+            if (parts.length >= 2) {
+                const key = parts[0].trim();
+                const value = parts.slice(1).join('=').trim().replace(/^['"]|['"]$/g, '');
+                process.env[key] = value;
+            }
+        }
+    }
+} catch (err) {
+    console.warn("Could not read .env file:", err.message);
+}
+
+const apiKey = process.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY || "";
 
 async function testModel(apiVersion, model) {
     const url = `https://generativelanguage.googleapis.com/${apiVersion}/models/${model}:generateContent?key=${apiKey}`;

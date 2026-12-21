@@ -18,7 +18,7 @@ import { useLanguage } from '../context/LanguageContext';
 import '../components/ui/ui.css';
 
 const PhotographerDashboard = () => {
-    const { user, profile } = useAuth();
+    const { user, profile, refreshProfile } = useAuth();
     const { t } = useLanguage();
     const [activeTab, setActiveTab] = useState('albums'); // 'albums' or 'sales'
     const [toast, setToast] = useState(null);
@@ -266,7 +266,7 @@ const PhotographerDashboard = () => {
                 profile={profile}
                 onSave={() => {
                     setToast({ message: 'Payment settings saved!', type: 'success' });
-                    // Refresh profile if needed, or just let context handle it on next fetch
+                    if (refreshProfile) refreshProfile();
                 }}
             />
 

@@ -4,7 +4,48 @@ import Button from './ui/Button';
 import { Landmark, Save, X, Plus, Trash2, Upload, Loader } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
+const DEFAULT_BANK_FIELDS = [
+    { key: 'account_holder', label: 'Account Holder', placeholder: 'Full name' },
+    { key: 'bank_code', label: 'Bank Code / Sort Code', placeholder: 'BANK CODE' },
+    { key: 'account_number', label: 'Account Number', placeholder: 'ACCOUNT NUMBER' },
+    { key: 'rib', label: 'RIB / IBAN / Swift', placeholder: 'IBAN / Swift' },
+];
+
+const createDefaultFields = (seed = {}) =>
+    DEFAULT_BANK_FIELDS.map((field, idx) => ({
+        id: `${Date.now()}-${idx}-${field.key}`,
+        key: field.key,
+        label: field.label,
+        placeholder: field.placeholder,
+        value: seed[field.key] || '',
+    }));
+
+const normalizeAccount = (account) => {
+    if (Array.isArray(account.fields)) {
+        return {
+            ...account,
+            bank_name: account.bank_name || '',
+            logo_url: account.logo_url || '',
+            fields: account.fields.map((field, idx) => ({
+                id: field.id || `${account.id || Date.now()}-${idx}`,
+                key: field.key || null,
+                label: field.label ?? '',
+                placeholder: field.placeholder || 'Enter value',
+                value: field.value ?? '',
+            })),
+        };
+    }
+
+    return {
+        id: account.id || Date.now().toString(),
+        bank_name: account.bank_name || '',
+        logo_url: account.logo_url || '',
+        fields: createDefaultFields(account),
+    };
+};
+
 const PaymentSettingsModal = ({ isOpen, onClose, profile, onSave }) => {
+    const [stripeEnabled, setStripeEnabled] = useState(profile?.stripe_enabled ?? true);
     const [enabled, setEnabled] = useState(profile?.bank_transfer_enabled || false);
     const [details, setDetails] = useState(profile?.bank_details || '');
     const [bankAccounts, setBankAccounts] = useState([]);
@@ -12,55 +53,81 @@ const PaymentSettingsModal = ({ isOpen, onClose, profile, onSave }) => {
     const [uploadingLogo, setUploadingLogo] = useState(null);
 
     useEffect(() => {
+        setStripeEnabled(profile?.stripe_enabled ?? true);
+        setEnabled(profile?.bank_transfer_enabled || false);
+        setDetails(profile?.bank_details || '');
+
         if (!profile?.bank_accounts || profile.bank_accounts.length === 0) {
             // Migrate legacy data if it exists
             if (profile?.bank_name) {
-                setBankAccounts([{
-                    id: Date.now().toString(),
-                    bank_name: profile.bank_name,
-                    account_holder: profile.account_holder || '',
-                    bank_code: profile.bank_code || '',
-                    account_number: profile.account_number || '',
-                    rib: profile.rib || '',
-                    logo_url: ''
-                }]);
+                setBankAccounts([
+                    normalizeAccount({
+                        id: Date.now().toString(),
+                        bank_name: profile.bank_name,
+                        account_holder: profile.account_holder || '',
+                        bank_code: profile.bank_code || '',
+                        account_number: profile.account_number || '',
+                        rib: profile.rib || '',
+                        logo_url: '',
+                    }),
+                ]);
             } else {
                 setBankAccounts([]);
             }
         } else {
-            setBankAccounts(profile.bank_accounts);
+            setBankAccounts(profile.bank_accounts.map(normalizeAccount));
         }
-    }, [profile]);
+    }, [profile, isOpen]);
+
+    const getLegacyFieldValue = (account, key) => {
+        if (!account) return null;
+        const found = account.fields?.find((f) => f.key === key);
+        return found ? found.value || null : null;
+    };
 
     const handleSave = async () => {
         setLoading(true);
         try {
+            const sanitizedAccounts = bankAccounts.map((acc) => {
+                const cleanedFields = (acc.fields || []).filter(
+                    (f) => f.label.trim() !== '' || f.value.trim() !== ''
+                );
+                return {
+                    id: acc.id,
+                    bank_name: acc.bank_name,
+                    logo_url: acc.logo_url || '',
+                    fields: cleanedFields,
+                    // Keep top-level keys synced when those default fields remain
+                    account_holder: getLegacyFieldValue({ fields: cleanedFields }, 'account_holder') || '',
+                    bank_code: getLegacyFieldValue({ fields: cleanedFields }, 'bank_code') || '',
+                    account_number: getLegacyFieldValue({ fields: cleanedFields }, 'account_number') || '',
+                    rib: getLegacyFieldValue({ fields: cleanedFields }, 'rib') || '',
+                };
+            });
+
+            const firstAccount = sanitizedAccounts[0];
+            const payload = {
+                stripe_enabled: stripeEnabled,
+                bank_transfer_enabled: enabled,
+                bank_details: details,
+                bank_accounts: sanitizedAccounts,
+                // Legacy fallback
+                bank_name: firstAccount ? firstAccount.bank_name : null,
+                account_holder: getLegacyFieldValue(firstAccount, 'account_holder'),
+                bank_code: getLegacyFieldValue(firstAccount, 'bank_code'),
+                account_number: getLegacyFieldValue(firstAccount, 'account_number'),
+                rib: getLegacyFieldValue(firstAccount, 'rib'),
+            };
+
             const { error } = await supabase
                 .from('photographer_private_data')
                 .upsert({
                     id: profile.id,
-                    bank_transfer_enabled: enabled,
-                    bank_details: details,
-                    bank_accounts: bankAccounts,
-                    // Legacy fallback
-                    bank_name: bankAccounts.length > 0 ? bankAccounts[0].bank_name : null,
-                    account_holder: bankAccounts.length > 0 ? bankAccounts[0].account_holder : null,
-                    bank_code: bankAccounts.length > 0 ? bankAccounts[0].bank_code : null,
-                    account_number: bankAccounts.length > 0 ? bankAccounts[0].account_number : null,
-                    rib: bankAccounts.length > 0 ? bankAccounts[0].rib : null,
+                    ...payload,
                 });
 
             if (error) throw error;
-            onSave({
-                bank_transfer_enabled: enabled,
-                bank_details: details,
-                bank_accounts: bankAccounts,
-                bank_name: bankAccounts.length > 0 ? bankAccounts[0].bank_name : null,
-                account_holder: bankAccounts.length > 0 ? bankAccounts[0].account_holder : null,
-                bank_code: bankAccounts.length > 0 ? bankAccounts[0].bank_code : null,
-                account_number: bankAccounts.length > 0 ? bankAccounts[0].account_number : null,
-                rib: bankAccounts.length > 0 ? bankAccounts[0].rib : null,
-            });
+            onSave(payload);
             onClose();
         } catch (error) {
             console.error('Error saving payment settings:', error);
@@ -71,21 +138,66 @@ const PaymentSettingsModal = ({ isOpen, onClose, profile, onSave }) => {
     };
 
     const addAccount = () => {
-        setBankAccounts([...bankAccounts, {
-            id: Date.now().toString(),
-            bank_name: '',
-            account_holder: '',
-            bank_code: '',
-            account_number: '',
-            rib: '',
-            logo_url: ''
-        }]);
+        setBankAccounts([
+            ...bankAccounts,
+            {
+                id: Date.now().toString(),
+                bank_name: '',
+                logo_url: '',
+                fields: createDefaultFields(),
+            },
+        ]);
     };
 
     const updateAccount = (index, field, value) => {
-        const newAccounts = [...bankAccounts];
-        newAccounts[index][field] = value;
-        setBankAccounts(newAccounts);
+        setBankAccounts((prev) =>
+            prev.map((acc, i) => (i === index ? { ...acc, [field]: value } : acc))
+        );
+    };
+
+    const addCustomField = (accountIndex) => {
+        setBankAccounts((prev) =>
+            prev.map((acc, i) => {
+                if (i !== accountIndex) return acc;
+                return {
+                    ...acc,
+                    fields: [
+                        ...(acc.fields || []),
+                        {
+                            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                            key: null,
+                            label: '',
+                            placeholder: 'Enter value',
+                            value: '',
+                        },
+                    ],
+                };
+            })
+        );
+    };
+
+    const updateAccountField = (accountIndex, fieldIndex, prop, value) => {
+        setBankAccounts((prev) =>
+            prev.map((acc, i) => {
+                if (i !== accountIndex) return acc;
+                const updatedFields = (acc.fields || []).map((f, j) =>
+                    j === fieldIndex ? { ...f, [prop]: value } : f
+                );
+                return { ...acc, fields: updatedFields };
+            })
+        );
+    };
+
+    const removeAccountField = (accountIndex, fieldIndex) => {
+        setBankAccounts((prev) =>
+            prev.map((acc, i) => {
+                if (i !== accountIndex) return acc;
+                return {
+                    ...acc,
+                    fields: (acc.fields || []).filter((_, j) => j !== fieldIndex),
+                };
+            })
+        );
     };
 
     const removeAccount = (index) => {
@@ -129,6 +241,28 @@ const PaymentSettingsModal = ({ isOpen, onClose, profile, onSave }) => {
                 <div className="settings-section">
                     <div className="toggle-group">
                         <div className="toggle-info">
+                            <h3>Stripe Card</h3>
+                            <p>Allow buyers to pay by credit or debit card via Stripe.</p>
+                            {stripeEnabled && !profile?.stripe_account_id && (
+                                <p className="hint-text" style={{ marginTop: '0.35rem', color: '#b45309' }}>
+                                    Connect your Stripe account on the dashboard to receive card payouts.
+                                </p>
+                            )}
+                        </div>
+                        <label className="switch">
+                            <input
+                                type="checkbox"
+                                checked={stripeEnabled}
+                                onChange={(e) => setStripeEnabled(e.target.checked)}
+                            />
+                            <span className="slider round"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div className="settings-section">
+                    <div className="toggle-group">
+                        <div className="toggle-info">
                             <h3>Bank Transfer (Manual)</h3>
                             <p>Allow buyers to pay directly to your bank accounts.</p>
                         </div>
@@ -148,7 +282,7 @@ const PaymentSettingsModal = ({ isOpen, onClose, profile, onSave }) => {
                         {bankAccounts.map((account, index) => (
                             <div key={account.id} className="bank-account-card">
                                 <div className="bank-account-header">
-                                    <h4>Bank #{index + 1}</h4>
+                                    <h4>{account.bank_name ? account.bank_name : `Bank #${index + 1}`}</h4>
                                     <button 
                                         className="remove-btn" 
                                         onClick={() => removeAccount(index)}
@@ -182,62 +316,55 @@ const PaymentSettingsModal = ({ isOpen, onClose, profile, onSave }) => {
                                     </div>
                                 </div>
 
-                                <div className="input-row">
-                                    <div className="input-field">
-                                        <label>Bank Name</label>
-                                        <input
-                                            type="text"
-                                            value={account.bank_name}
-                                            onChange={(e) => updateAccount(index, 'bank_name', e.target.value)}
-                                            placeholder="ex: CIH Bank"
-                                            className="settings-input"
-                                        />
-                                    </div>
-                                    <div className="input-field">
-                                        <label>Account Holder</label>
-                                        <input
-                                            type="text"
-                                            value={account.account_holder}
-                                            onChange={(e) => updateAccount(index, 'account_holder', e.target.value)}
-                                            placeholder="Full name"
-                                            className="settings-input"
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="input-row">
-                                    <div className="input-field">
-                                        <label>Bank Code / Sort Code</label>
-                                        <input
-                                            type="text"
-                                            value={account.bank_code}
-                                            onChange={(e) => updateAccount(index, 'bank_code', e.target.value)}
-                                            placeholder="BANK CODE"
-                                            className="settings-input"
-                                        />
-                                    </div>
-                                    <div className="input-field">
-                                        <label>Account Number</label>
-                                        <input
-                                            type="text"
-                                            value={account.account_number}
-                                            onChange={(e) => updateAccount(index, 'account_number', e.target.value)}
-                                            placeholder="ACCOUNT NUMBER"
-                                            className="settings-input"
-                                        />
-                                    </div>
-                                </div>
-
                                 <div className="input-field">
-                                    <label>RIB / IBAN / Swift</label>
+                                    <label>Bank Name</label>
                                     <input
                                         type="text"
-                                        value={account.rib}
-                                        onChange={(e) => updateAccount(index, 'rib', e.target.value)}
-                                        placeholder="IBAN / Swift"
+                                        value={account.bank_name}
+                                        onChange={(e) => updateAccount(index, 'bank_name', e.target.value)}
+                                        placeholder="ex: CIH Bank"
                                         className="settings-input"
                                     />
                                 </div>
+
+                                <div className="custom-fields-list">
+                                    {(account.fields || []).map((field, fieldIndex) => (
+                                        <div key={field.id} className="dynamic-field-row">
+                                            <div className="dynamic-field-inputs">
+                                                <input
+                                                    type="text"
+                                                    value={field.label}
+                                                    onChange={(e) => updateAccountField(index, fieldIndex, 'label', e.target.value)}
+                                                    placeholder="Field Name (e.g. RIB, Phone, Branch)"
+                                                    className="settings-input field-label-input"
+                                                />
+                                                <input
+                                                    type="text"
+                                                    value={field.value}
+                                                    onChange={(e) => updateAccountField(index, fieldIndex, 'value', e.target.value)}
+                                                    placeholder={field.placeholder || 'Enter value'}
+                                                    className="settings-input field-value-input"
+                                                />
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="remove-field-btn"
+                                                onClick={() => removeAccountField(index, fieldIndex)}
+                                                title={`Remove ${field.label || 'field'}`}
+                                            >
+                                                <X size={16} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <button
+                                    type="button"
+                                    className="add-field-btn"
+                                    onClick={() => addCustomField(index)}
+                                >
+                                    <Plus size={14} /> Add Custom Field
+                                </button>
                             </div>
                         ))}
 
@@ -425,6 +552,78 @@ const PaymentSettingsModal = ({ isOpen, onClose, profile, onSave }) => {
                     gap: 0.5rem;
                     padding: 0.75rem;
                     border-style: dashed !important;
+                }
+
+                .custom-fields-list {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.75rem;
+                    margin-bottom: 0.75rem;
+                }
+
+                .dynamic-field-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.5rem;
+                }
+
+                .dynamic-field-inputs {
+                    display: grid;
+                    grid-template-columns: 0.9fr 1.1fr;
+                    gap: 0.5rem;
+                    flex: 1;
+                }
+
+                .field-label-input {
+                    font-weight: 600;
+                    background: #ffffff;
+                }
+
+                .remove-field-btn {
+                    background: #fff;
+                    border: 1px solid #e2e8f0;
+                    color: #ef4444;
+                    width: 38px;
+                    height: 38px;
+                    border-radius: 8px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    transition: all 0.2s;
+                }
+
+                .remove-field-btn:hover {
+                    background: #fee2e2;
+                    border-color: #fecaca;
+                }
+
+                .add-field-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.4rem;
+                    background: #ffffff;
+                    border: 1px dashed #cbd5e1;
+                    color: #475569;
+                    padding: 0.5rem 0.9rem;
+                    border-radius: 8px;
+                    font-size: 0.82rem;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.2s;
+                }
+
+                .add-field-btn:hover {
+                    border-color: #F5A623;
+                    color: #b45309;
+                    background: #fffbeb;
+                }
+
+                @media (max-width: 600px) {
+                    .dynamic-field-inputs {
+                        grid-template-columns: 1fr;
+                    }
                 }
 
                 .details-section label {

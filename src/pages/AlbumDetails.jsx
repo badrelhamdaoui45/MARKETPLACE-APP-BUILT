@@ -101,6 +101,7 @@ const AlbumDetails = () => {
     const [isGrouping, setIsGrouping] = useState(false);
     const [faceClusters, setFaceClusters] = useState([]);
     const [selectedCluster, setSelectedCluster] = useState(null);
+    const [visiblePhotosCount, setVisiblePhotosCount] = useState(12);
 
     // Popup management state
     const [albumPopup, setAlbumPopup] = useState({
@@ -609,7 +610,7 @@ const AlbumDetails = () => {
             }
 
             // 3. Persist results to DB
-            for (const [key, data] of Object.entries(allFaceMapping)) {
+            for (const data of Object.values(allFaceMapping)) {
                 console.log(`[Grouping] Persisting cluster: ${data.label} with ${data.appearances.length} unique photos`);
                 
                 // Create Cluster
@@ -686,6 +687,9 @@ const AlbumDetails = () => {
                 <div className="header-content">
                     <div className="header-info">
                         <div className="album-info-card">
+                            {/* Accent gradient bar at top */}
+                            <div className="gi-accent-bar" />
+
                             <div className="info-card-header">
                                 <label className="modern-label">GENERAL INFORMATION</label>
                                 <div className="header-controls">
@@ -701,7 +705,6 @@ const AlbumDetails = () => {
                                         className="edit-details-btn"
                                         onClick={() => {
                                             if (isEditingMainDetails) {
-                                                // Reset form on cancel
                                                 setMainDetailsForm({
                                                     title: album.title,
                                                     description: album.description || '',
@@ -719,30 +722,55 @@ const AlbumDetails = () => {
 
                             {!isEditingMainDetails ? (
                                 <>
-                                    <div className="info-group main-group">
-                                        <label className="modern-label">ALBUM NAME</label>
+                                    {/* Album title + status pill */}
+                                    <div className="gi-title-row">
                                         <h1 className="album-title-modern">{album.title}</h1>
+                                        <span className={`gi-status-pill ${album.is_published ? 'published' : 'draft'}`}>
+                                            {album.is_published ? <Eye size={11} /> : <EyeOff size={11} />}
+                                            {album.is_published ? 'Published' : 'Draft'}
+                                        </span>
                                     </div>
 
-                                    <div className="info-group">
-                                        <label className="modern-label">DESCRIPTION</label>
-                                        <p className="album-description-modern">{album.description || "No description provided."}</p>
+                                    {/* Description block */}
+                                    <div className="gi-desc-block">
+                                        <label className="modern-label" style={{ marginBottom: '0.4rem', display: 'block' }}>DESCRIPTION</label>
+                                        <p className="album-description-modern">
+                                            {album.description || 'No description provided.'}
+                                        </p>
                                     </div>
 
+                                    {/* Stat cards */}
                                     <div className="modern-meta-grid">
-                                        <div className="meta-box">
-                                            <label className="modern-label">PRICING</label>
-                                            <span className={`meta-value-modern ${album.is_free ? 'free-badge' : ''}`}>
-                                                {album.is_free ? 'FREE' : formatPrice(album.price, profile?.currency)}
-                                            </span>
+                                        <div className="meta-stat-card">
+                                            <div className="meta-icon-wrap pricing-icon">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                            </div>
+                                            <div className="meta-box">
+                                                <label className="modern-label">PRICING</label>
+                                                <span className={`meta-value-modern ${album.is_free ? 'free-badge' : ''}`}>
+                                                    {album.is_free ? 'FREE' : formatPrice(album.price, profile?.currency)}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <div className="meta-box">
-                                            <label className="modern-label">PHOTOS</label>
-                                            <span className="meta-value-modern">{photos.length}</span>
+
+                                        <div className="meta-stat-card">
+                                            <div className="meta-icon-wrap photos-icon">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                                            </div>
+                                            <div className="meta-box">
+                                                <label className="modern-label">PHOTOS</label>
+                                                <span className="meta-value-modern">{photos.length.toLocaleString()}</span>
+                                            </div>
                                         </div>
-                                        <div className="meta-box">
-                                            <label className="modern-label">CREATED ON</label>
-                                            <span className="meta-value-modern">{new Date(album.created_at).toLocaleDateString()}</span>
+
+                                        <div className="meta-stat-card">
+                                            <div className="meta-icon-wrap date-icon">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                            </div>
+                                            <div className="meta-box">
+                                                <label className="modern-label">CREATED ON</label>
+                                                <span className="meta-value-modern">{new Date(album.created_at).toLocaleDateString()}</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </>
@@ -801,7 +829,7 @@ const AlbumDetails = () => {
 
                             <div className="album-packages-section">
                                 <div className="packages-header-row">
-                                    <label className="modern-label">ACTIVE PRICE TEMPLATES</label>
+                                    <label className="modern-label">PRICING</label>
                                     <button
                                         className="edit-packages-toggle"
                                         onClick={() => setIsEditingPackages(!isEditingPackages)}
@@ -976,9 +1004,14 @@ const AlbumDetails = () => {
                                     </button>
                                 </div>
 
-                                <div className="active-popup-preview">
-                                    <p className="no-packages-text">
-                                        {albumPopup.is_active ? 'Enabled' : 'Disabled'} — "{albumPopup.title}"
+                                <div className="gi-desc-block" style={{ paddingLeft: 0, paddingRight: 0, marginTop: '0.25rem', marginBottom: '0.75rem' }}>
+                                    <p className="album-description-modern" style={{ 
+                                        borderLeftColor: albumPopup.is_active ? '#10b981' : '#cbd5e1', 
+                                        fontStyle: 'normal',
+                                        fontSize: '0.82rem',
+                                        color: 'var(--text-secondary)'
+                                    }}>
+                                        {albumPopup.is_active ? 'Enabled' : 'Disabled'} — "{albumPopup.title || 'Untitled Popup'}"
                                     </p>
                                 </div>
 
@@ -1151,41 +1184,54 @@ const AlbumDetails = () => {
                             <p>{t('album_no_photos')}</p>
                         </div>
                     ) : (
-                        <div className="album-manage-grid">
-                            {photos.map(photo => (
-                                <div key={photo.id} className="album-manage-item">
-                                    <div className="photo-image-container">
-                                        <img
-                                            src={photo.watermarked_url}
-                                            alt={photo.title}
-                                            className="manage-photo-img"
-                                        />
-                                        <div className="manage-overlay">
-                                            <div className="photo-info-overlay">
-                                                <span className="photo-name">{photo.title}</span>
+                        <>
+                            <div className="album-manage-grid">
+                                {photos.slice(0, visiblePhotosCount).map(photo => (
+                                    <div key={photo.id} className="album-manage-item">
+                                        <div className="photo-image-container">
+                                            <img
+                                                src={photo.watermarked_url}
+                                                alt={photo.title}
+                                                className="manage-photo-img"
+                                            />
+                                            <div className="manage-overlay">
+                                                <div className="photo-info-overlay">
+                                                    <span className="photo-name">{photo.title}</span>
+                                                </div>
+                                                <Button
+                                                    variant="danger"
+                                                    size="sm"
+                                                    onClick={() => handleDeletePhoto(photo.id, photo.title)}
+                                                    className="delete-btn"
+                                                >
+                                                    <Trash2 size={14} style={{ marginRight: '4px' }} /> {t('delete')}
+                                                </Button>
                                             </div>
-                                            <Button
-                                                variant="danger"
-                                                size="sm"
-                                                onClick={() => handleDeletePhoto(photo.id, photo.title)}
-                                                className="delete-btn"
-                                            >
-                                                <Trash2 size={14} style={{ marginRight: '4px' }} /> {t('delete')}
-                                            </Button>
                                         </div>
+                                        {photo.bib_numbers && photo.bib_numbers.length > 0 && (
+                                            <div className="photo-bottom-info">
+                                                <div className="bib-tags">
+                                                    {photo.bib_numbers.map((bib, i) => (
+                                                        <span key={i} className="bib-tag">#{bib}</span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
-                                    {photo.bib_numbers && photo.bib_numbers.length > 0 && (
-                                        <div className="photo-bottom-info">
-                                            <div className="bib-tags">
-                                                {photo.bib_numbers.map((bib, i) => (
-                                                    <span key={i} className="bib-tag">#{bib}</span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
+                                ))}
+                            </div>
+                            {photos.length > visiblePhotosCount && (
+                                <div className="load-more-container">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => setVisiblePhotosCount(prev => prev + 24)}
+                                        className="load-more-btn"
+                                    >
+                                        Load More Photos
+                                    </Button>
                                 </div>
-                            ))}
-                        </div>
+                            )}
+                        </>
                     )
                 }
             </section>
@@ -1338,12 +1384,96 @@ const AlbumDetails = () => {
                 .album-info-card {
                     background: #ffffff;
                     border: 1px solid var(--border-subtle);
-                    border-radius: 16px;
-                    padding: 2rem;
-                    box-shadow: var(--shadow-sm);
+                    border-radius: 20px;
+                    padding: 0;
+                    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
                     display: flex;
                     flex-direction: column;
-                    gap: 1.5rem;
+                    gap: 0;
+                    overflow: hidden;
+                    transition: box-shadow 0.2s ease;
+                }
+
+                .album-info-card:hover {
+                    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+                }
+
+                /* Gradient accent top bar */
+                .gi-accent-bar {
+                    height: 4px;
+                    background: linear-gradient(90deg, #7c3aed 0%, #4f8ef7 50%, #10b981 100%);
+                    border-radius: 20px 20px 0 0;
+                }
+
+                /* The rest of the card content gets the padding */
+                .info-card-header,
+                .gi-title-row,
+                .gi-desc-block,
+                .modern-meta-grid,
+                .main-details-editor,
+                .album-packages-section,
+                .album-popup-management-section {
+                    padding-left: 1.25rem;
+                    padding-right: 1.25rem;
+                }
+
+                .info-card-header {
+                    padding-top: 0.85rem;
+                    padding-bottom: 0;
+                    display: flex;
+                    justify-content: flex-start;
+                    align-items: center;
+                    gap: 1.25rem;
+                    margin-bottom: 0;
+                }
+
+                .gi-title-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.5rem;
+                    flex-wrap: wrap;
+                    padding-top: 0.6rem;
+                    padding-bottom: 0;
+                }
+
+                .gi-status-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.3rem;
+                    padding: 0.25rem 0.65rem;
+                    border-radius: 50px;
+                    font-size: 0.7rem;
+                    font-weight: 700;
+                    letter-spacing: 0.04em;
+                    text-transform: uppercase;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                    margin-top: 4px;
+                }
+
+                .gi-status-pill.published {
+                    background: #dcfce7;
+                    color: #16a34a;
+                    border: 1px solid #bbf7d0;
+                }
+
+                .gi-status-pill.draft {
+                    background: #f1f5f9;
+                    color: #64748b;
+                    border: 1px solid #e2e8f0;
+                }
+
+                .gi-desc-block {
+                    padding-top: 0.5rem;
+                    padding-bottom: 0;
+                }
+
+                .gi-desc-block .album-description-modern {
+                    padding: 0.5rem 0.75rem;
+                    background: #f8fafc;
+                    border-left: 3px solid #7c3aed;
+                    border-radius: 0 8px 8px 0;
+                    margin: 0;
                 }
 
                 .info-group {
@@ -1353,55 +1483,132 @@ const AlbumDetails = () => {
                 }
 
                 .modern-label {
-                    font-size: 0.75rem;
+                    font-size: 0.7rem;
                     font-weight: 800;
                     color: var(--text-tertiary);
                     text-transform: uppercase;
-                    letter-spacing: 0.05em;
+                    letter-spacing: 0.08em;
                 }
 
                 .album-title-modern {
-                    font-size: 2rem;
+                    font-size: 1.35rem;
                     font-weight: 800;
                     color: var(--text-primary);
-                    line-height: 1.1;
+                    line-height: 1.2;
+                    margin: 0;
                 }
 
                 .album-description-modern {
-                    font-size: 1rem;
+                    font-size: 0.82rem;
                     color: var(--text-secondary);
                     line-height: 1.5;
+                    margin: 0;
                 }
 
                 .modern-meta-grid {
                     display: grid;
                     grid-template-columns: repeat(3, 1fr);
-                    gap: 1.5rem;
-                    margin-top: 0.5rem;
-                    padding-top: 1.5rem;
-                    border-top: 1px dashed var(--border-light);
+                    gap: 0.5rem;
+                    padding-top: 0.65rem;
+                    padding-bottom: 0.85rem;
+                    margin-top: 0.65rem;
+                    border-top: 1px solid var(--border-subtle);
+                }
+
+                .meta-stat-card {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.5rem;
+                    background: #f8fafc;
+                    border: 1px solid var(--border-subtle);
+                    border-radius: 10px;
+                    padding: 0.5rem 0.65rem;
+                    transition: all 0.2s ease;
+                }
+
+                .meta-stat-card:hover {
+                    background: #f1f5f9;
+                    border-color: #cbd5e1;
+                    transform: translateY(-1px);
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+                }
+
+                .meta-icon-wrap {
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 6px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                }
+
+                .meta-icon-wrap.pricing-icon {
+                    background: #ede9fe;
+                    color: #7c3aed;
+                }
+
+                .meta-icon-wrap.photos-icon {
+                    background: #dbeafe;
+                    color: #2563eb;
+                }
+
+                .meta-icon-wrap.date-icon {
+                    background: #dcfce7;
+                    color: #16a34a;
                 }
 
                 .meta-box {
                     display: flex;
                     flex-direction: column;
-                    gap: 0.25rem;
+                    gap: 0.2rem;
+                    min-width: 0;
                 }
 
                 .meta-value-modern {
-                    font-size: 1.25rem;
+                    font-size: 0.9rem;
                     font-weight: 700;
                     color: var(--text-primary);
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                .free-badge {
+                    color: #16a34a;
+                    background: #dcfce7;
+                    padding: 0.1rem 0.4rem;
+                    border-radius: 5px;
+                    font-size: 0.8rem;
+                }
+
+                .main-details-editor {
+                    padding-top: 0.75rem;
+                    padding-bottom: 0.85rem;
                 }
 
                 /* Mobile responsiveness for the card */
                 @media (max-width: 768px) {
-                    .album-info-card {
-                        padding: 1.5rem;
+                    .info-card-header,
+                    .gi-title-row,
+                    .gi-desc-block,
+                    .modern-meta-grid,
+                    .main-details-editor,
+                    .album-packages-section,
+                    .album-popup-management-section {
+                        padding-left: 1rem;
+                        padding-right: 1rem;
+                    }
+                    .album-pre-inscription-section {
+                        padding: 1rem;
+                        margin: 0 1rem 1rem 1rem;
                     }
                     .modern-meta-grid {
-                        grid-template-columns: 1fr;
-                        gap: 1.25rem;
+                        grid-template-columns: repeat(3, 1fr);
+                        gap: 0.4rem;
+                    }
+                    .album-title-modern {
+                        font-size: 1.15rem;
                     }
                 }
 
@@ -1593,19 +1800,33 @@ const AlbumDetails = () => {
 
                 .packages-header-row {
                     display: flex;
-                    justify-content: space-between;
+                    justify-content: flex-start;
                     align-items: center;
+                    gap: 1.25rem;
                     margin-bottom: 0.75rem;
                 }
 
                 .edit-packages-toggle {
-                    background: transparent;
-                    border: none;
-                    color: var(--primary-blue);
+                    background: #fff7ed;
+                    border: 1px solid #fdba74;
+                    color: #ea580c;
+                    padding: 0.35rem 0.75rem;
+                    border-radius: 8px;
                     font-size: 0.8rem;
-                    font-weight: 700;
+                    font-weight: 600;
                     cursor: pointer;
-                    text-decoration: underline;
+                    text-decoration: none;
+                    transition: all 0.2s;
+                    display: inline-flex;
+                    align-items: center;
+                }
+
+                .edit-packages-toggle:hover {
+                    background: #ffedd5;
+                    border-color: #f97316;
+                    color: #c2410c;
+                    transform: translateY(-1px);
+                    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.12);
                 }
 
                 .package-tags-flow {
@@ -1933,9 +2154,10 @@ const AlbumDetails = () => {
 
                 .album-pre-inscription-section {
                     background: #fff7ed;
-                    padding: 1.5rem;
+                    padding: 1.25rem;
                     border-radius: 12px;
                     border: 1px solid #ffedd5;
+                    margin: 0 1.25rem 1.25rem 1.25rem;
                 }
                 .photo-bottom-info {
                     padding: 0.25rem 0.75rem 0.6rem; 
@@ -2000,13 +2222,6 @@ const AlbumDetails = () => {
                     to { transform: rotate(360deg); }
                 }
 
-                .info-card-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 1.5rem;
-                }
-
                 .header-controls {
                     display: flex;
                     align-items: center;
@@ -2021,38 +2236,42 @@ const AlbumDetails = () => {
                     display: flex;
                     align-items: center;
                     gap: 0.5rem;
-                    background-color: #F5A623 !important;
-                    border-color: #F5A623 !important;
-                    color: white !important;
+                    background-color: #fff7ed !important;
+                    border: 1px solid #fdba74 !important;
+                    color: #ea580c !important;
                     transition: all 0.2s;
                     border-radius: 8px !important;
                 }
 
                 .publish-btn-compact:hover {
-                    background-color: #e59512 !important;
+                    background-color: #ffedd5 !important;
+                    border-color: #f97316 !important;
+                    color: #c2410c !important;
                     transform: translateY(-1px);
-                    box-shadow: 0 4px 12px rgba(245, 166, 35, 0.3);
+                    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.12);
                 }
 
                 .edit-details-btn {
                     display: flex;
                     align-items: center;
                     gap: 0.5rem;
-                    background: none;
-                    border: 1px solid var(--border-subtle);
+                    background: #fff7ed;
+                    border: 1px solid #fdba74;
                     padding: 0.4rem 0.75rem;
                     border-radius: 8px;
                     font-size: 0.85rem;
                     font-weight: 600;
-                    color: var(--text-secondary);
+                    color: #ea580c;
                     cursor: pointer;
                     transition: all 0.2s;
                 }
 
                 .edit-details-btn:hover {
-                    background: var(--bg-tertiary);
-                    border-color: var(--primary-blue);
-                    color: var(--primary-blue);
+                    background: #ffedd5;
+                    border-color: #f97316;
+                    color: #c2410c;
+                    transform: translateY(-1px);
+                    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.12);
                 }
 
                 .main-details-editor {
@@ -2060,7 +2279,6 @@ const AlbumDetails = () => {
                     flex-direction: column;
                     gap: 1.25rem;
                     background: #f8fafc;
-                    padding: 1.5rem;
                     border-radius: 12px;
                     border: 1px solid #e2e8f0;
                 }
@@ -2444,6 +2662,31 @@ const AlbumDetails = () => {
                     border-top-color: white;
                     border-radius: 50%;
                     animation: spin 0.8s linear infinite;
+                }
+
+                .load-more-container {
+                    display: flex;
+                    justify-content: center;
+                    margin-top: 3rem;
+                    margin-bottom: 1rem;
+                }
+
+                .load-more-btn {
+                    padding: 0.75rem 2.5rem !important;
+                    font-size: 0.95rem !important;
+                    font-weight: 600 !important;
+                    border-radius: var(--radius-md) !important;
+                    transition: all 0.2s ease !important;
+                    background: transparent !important;
+                    border: 1px solid var(--border-subtle) !important;
+                    color: var(--text-secondary) !important;
+                }
+
+                .load-more-btn:hover {
+                    background: var(--bg-tertiary) !important;
+                    border-color: var(--text-tertiary) !important;
+                    color: var(--text-primary) !important;
+                    transform: translateY(-1px);
                 }
 
                 @keyframes spin {
