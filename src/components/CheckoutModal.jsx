@@ -1189,120 +1189,270 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                 }
 
                 @media (max-width: 640px) {
-                    .checkout-modal-container {
-                        max-height: 80vh;
-                        height: auto;
-                        width: 90vw !important; /* Use viewport width */
-                        max-width: 340px !important;
-                        margin: 0 !important; /* Flexbox handles centering */
-                        border-radius: 20px;
-                        display: flex;
-                        flex-direction: column;
-                        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-                        position: relative !important;
-                        transform: none !important; /* prevent animation conflict */
-                        animation: none !important; /* Disable animation on mobile to ensure layout stability */
-                    }
-                    
                     .checkout-modal-overlay {
-                        padding: 0 !important;
+                        position: fixed !important;
+                        inset: 0 !important;
+                        top: 0 !important;
+                        right: 0 !important;
+                        bottom: 0 !important;
+                        left: 0 !important;
+                        width: 100% !important;
+                        height: 100dvh !important;
+                        max-height: 100dvh !important;
+                        padding: 12px !important;
+                        box-sizing: border-box !important;
+                        display: flex !important;
                         align-items: center !important;
                         justify-content: center !important;
-                        width: 100vw !important;
-                        height: 100vh !important;
-                        top: 0 !important;
-                        left: 0 !important;
-                    }
-                    
-                    /* Prevent zoom on iOS inputs */
-                    .checkout-input {
-                        font-size: 16px !important; 
-                        padding: 0.8rem 0.8rem 0.8rem 3.5rem; /* Increase from 3rem to 3.5rem for more space from icon */
+                        overflow: hidden !important;
                     }
 
-                    .checkout-header {
-                        padding: 1rem;
+                    .checkout-modal-container {
+                        width: 100% !important;
+                        max-width: 350px !important;
+                        max-height: calc(100dvh - 24px) !important;
+                        height: auto !important;
+                        margin: auto !important;
+                        border-radius: 16px;
+                        display: flex;
+                        flex-direction: column;
+                        box-sizing: border-box;
+                        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+                        position: relative !important;
+                        transform: none !important;
+                        animation: none !important;
                     }
 
                     .close-btn {
-                        top: 0.5rem;
-                        right: 0.5rem;
-                        font-size: 1.5rem;
-                        padding: 0.5rem; /* Larger touch target */
+                        top: 0.55rem;
+                        right: 0.65rem;
+                        font-size: 1.4rem;
+                        padding: 0.3rem 0.5rem;
                     }
 
-                    .checkout-body {
-                        padding: 0.75rem 1rem;
+                    .checkout-header {
+                        padding: 0.85rem 1rem 0.75rem;
+                    }
+
+                    .checkout-header h2 {
+                        font-size: 1rem;
+                        margin-bottom: 0.55rem;
                     }
 
                     .step-indicator {
-                        gap: 0.5rem;
+                        gap: 0.45rem;
+                    }
+
+                    .step-circle {
+                        width: 24px;
+                        height: 24px;
+                        font-size: 0.75rem;
+                    }
+
+                    .step.active .step-circle {
+                        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
                     }
 
                     .step-line {
-                        width: 20px;
+                        width: 22px;
+                        margin-top: -1rem;
                     }
 
-                    .checkout-footer {
-                        padding: 1rem;
+                    .step span {
+                        font-size: 0.65rem;
                     }
-                    
-                    .orange-btn {
-                        padding: 0.9rem; /* Taller button */
+
+                    .checkout-body {
+                        padding: 0.85rem 1rem;
+                        overflow-y: auto;
+                        -webkit-overflow-scrolling: touch;
+                    }
+
+                    .step-title {
+                        font-size: 1rem;
+                        margin-bottom: 0.25rem;
+                    }
+
+                    .step-desc {
+                        font-size: 0.78rem;
+                        margin-bottom: 0.85rem;
+                        line-height: 1.35;
+                    }
+
+                    .auth-tabs {
+                        gap: 0.5rem;
+                        margin-bottom: 0.9rem;
+                        padding-bottom: 0.35rem;
+                    }
+
+                    .auth-tab {
+                        font-size: 0.78rem;
+                        padding: 0.4rem 0.65rem;
+                        gap: 0.35rem;
+                    }
+
+                    .form-group {
+                        margin-bottom: 0.75rem;
+                    }
+
+                    .form-group label {
+                        font-size: 0.78rem;
+                        margin-bottom: 0.3rem;
+                    }
+
+                    .input-icon {
+                        left: 0.85rem;
+                        width: 15px;
+                        height: 15px;
+                    }
+
+                    .checkout-input {
+                        font-size: 0.88rem !important;
+                        padding: 0.55rem 0.75rem 0.55rem 2.45rem !important;
+                        border-radius: 8px;
+                    }
+
+                    .error-message {
+                        padding: 0.55rem 0.7rem;
+                        font-size: 0.78rem;
+                        margin-bottom: 0.75rem;
+                    }
+
+                    .payment-options {
+                        gap: 0.6rem;
+                        margin: 0.85rem 0;
+                    }
+
+                    .payment-option {
+                        gap: 0.75rem;
+                        padding: 0.75rem 0.85rem;
+                        border-radius: 12px;
+                        border-width: 1.5px;
+                    }
+
+                    .option-icon {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 9px;
+                        flex-shrink: 0;
+                    }
+
+                    .option-icon svg {
+                        width: 18px;
+                        height: 18px;
+                    }
+
+                    .option-text h4 {
+                        font-size: 0.85rem;
+                    }
+
+                    .option-text p {
+                        font-size: 0.72rem;
+                    }
+
+                    .total-indicator {
+                        margin-top: 0.9rem;
+                        padding: 0.75rem 0.9rem;
+                        border-radius: 10px;
+                    }
+
+                    .total-indicator span {
+                        font-size: 0.8rem;
+                    }
+
+                    .total-indicator strong {
+                        font-size: 1.15rem;
+                    }
+
+                    .instruction-header {
+                        margin-bottom: 0.85rem;
+                    }
+
+                    .instruction-header h3 {
                         font-size: 1rem;
                     }
 
-                    h2 {
-                        font-size: 1.1rem;
-                        margin-bottom: 0.75rem;
+                    .bank-details-grid {
+                        grid-template-columns: 1fr;
+                        gap: 0.6rem;
+                        padding: 0.8rem;
+                        border-radius: 12px;
+                        margin-bottom: 0.85rem;
+                    }
+
+                    .bank-detail-item.full-width {
+                        grid-column: span 1;
+                    }
+
+                    .bank-detail-item label {
+                        font-size: 0.64rem;
+                    }
+
+                    .detail-value-box {
+                        min-height: 34px;
+                        padding: 0.45rem 2.2rem 0.45rem 0.6rem;
+                    }
+
+                    .detail-value-box span {
+                        font-size: 0.78rem;
+                    }
+
+                    .important-note {
+                        gap: 0.6rem;
+                        padding: 0.7rem;
+                        border-radius: 10px;
+                        margin-bottom: 0.85rem;
+                    }
+
+                    .important-note p {
+                        font-size: 0.75rem;
+                    }
+
+                    .checkbox-label {
+                        font-size: 0.8rem;
+                        gap: 0.5rem;
+                    }
+
+                    .checkbox-label input {
+                        width: 17px;
+                        height: 17px;
+                    }
+
+                    .stripe-container {
+                        min-height: 300px;
+                    }
+
+                    .checkout-footer {
+                        padding: 0.75rem 1rem;
+                    }
+
+                    .orange-btn {
+                        padding: 0.65rem 0.9rem !important;
+                        font-size: 0.85rem !important;
                     }
                 }
 
-                   @media (max-width: 480px) {
+                @media (max-width: 360px) {
+                    .checkout-modal-overlay {
+                        padding: 8px !important;
+                    }
+
                     .checkout-modal-container {
-                        max-height: 90vh;
-                        border-radius: 15px;
-                        margin: 0;
+                        max-width: 100% !important;
+                        max-height: calc(100dvh - 16px) !important;
+                        border-radius: 14px;
                     }
-                    
+
                     .checkout-header {
-                        padding: 1rem;
+                        padding: 0.7rem 0.85rem 0.6rem;
                     }
-                    
-                    .checkout-header h2 {
-                        font-size: 1.1rem;
-                        margin-bottom: 0.5rem;
-                    }
-                    
-                    .step-indicator {
-                        gap: 0.5rem;
-                    }
-                    
-                    .step-line {
-                        width: 20px;
-                    }
-                    
+
                     .checkout-body {
-                        padding: 1rem;
+                        padding: 0.7rem 0.85rem;
                     }
-                    
-                    .step-title {
-                        font-size: 1.1rem;
-                    }
-                    
-                    .step-desc {
-                        font-size: 0.85rem;
-                        margin-bottom: 1rem;
-                    }
-                    
-                    .form-group {
-                        margin-bottom: 1rem;
-                    }
-                    
-                    .checkout-input {
-                        padding-top: 0.6rem !important;
-                        padding-bottom: 0.6rem !important;
-                        font-size: 0.95rem;
+
+                    .checkout-footer {
+                        padding: 0.65rem 0.85rem;
                     }
                 }
             `}</style>
