@@ -86,42 +86,7 @@ const Navbar = () => {
                     </div>
                 </Link>
 
-                {/* Mobile Right Actions */}
-                <div className="mobile-nav-actions-wrapper">
-                    {!isMenuOpen && (
-                        <>
-                            {/* Mobile Language Switcher */}
-                            <div className="language-switcher mobile-lang-switcher">
-                                <Globe size={14} style={{ color: '#64748b' }} />
-                                <button 
-                                    className={`lang-btn ${language === 'en' ? 'active' : ''}`}
-                                    onClick={() => changeLanguage('en')}
-                                >
-                                    EN
-                                </button>
-                                <span className="lang-divider">|</span>
-                                <button 
-                                    className={`lang-btn ${language === 'fr' ? 'active' : ''}`}
-                                    onClick={() => changeLanguage('fr')}
-                                >
-                                    FR
-                                </button>
-                            </div>
-
-                            {user && (
-                                <button
-                                    className="mobile-nav-prominent-btn"
-                                    onClick={navigateToDashboard}
-                                >
-                                    <LayoutDashboard size={20} />
-                                    <span>
-                                        {profile?.role === 'admin' ? 'ADMIN CONSOLE' : isProvider(profile?.role) ? 'DASHBOARD' : 'PURCHASES'}
-                                    </span>
-                                </button>
-                            )}
-                        </>
-                    )}
-                </div>
+                {/* Mobile Right Actions removed — language switcher & navigation live inside the slide-out menu */}
 
                 {/* Desktop Navigation */}
                 <div className="navbar-links desktop-nav">
@@ -299,6 +264,29 @@ const Navbar = () => {
                                     </button>
                                 </>
                             )}
+                        </div>
+
+                        {/* Language Switcher inside Mobile Menu */}
+                        <div className="mobile-menu-lang-section">
+                            <div className="mobile-menu-lang-label">
+                                <Globe size={18} />
+                                <span>{language === 'fr' ? 'Langue' : 'Language'}</span>
+                            </div>
+                            <div className="language-switcher mobile-menu-lang-switcher">
+                                <button
+                                    className={`lang-btn ${language === 'en' ? 'active' : ''}`}
+                                    onClick={() => changeLanguage('en')}
+                                >
+                                    EN
+                                </button>
+                                <span className="lang-divider">|</span>
+                                <button
+                                    className={`lang-btn ${language === 'fr' ? 'active' : ''}`}
+                                    onClick={() => changeLanguage('fr')}
+                                >
+                                    FR
+                                </button>
+                            </div>
                         </div>
 
                         {/* Auth Buttons */}

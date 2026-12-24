@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { createConnectedAccount, createAccountLink, getAccountStatus, createLoginLink } from '../../lib/stripe/service';
 import Button from '../ui/Button';
-import { RefreshCw, AlertTriangle, CheckCircle, ExternalLink } from 'lucide-react';
+import { RefreshCw, AlertTriangle, CheckCircle, ExternalLink, ChevronDown, CreditCard } from 'lucide-react';
 import { stripeCountries } from '../../utils/stripeCountries';
 import { supabase } from '../../lib/supabase';
 import SearchableCountrySelect from '../SearchableCountrySelect';
@@ -14,6 +14,7 @@ const ConnectStripe = () => {
     const [accountStatus, setAccountStatus] = useState(null);
     const [loadingStatus, setLoadingStatus] = useState(false);
     const [error, setError] = useState(null);
+    const [isOpen, setIsOpen] = useState(false);
 
     // Stripe onboarding prefill details
     const [selectedCountry, setSelectedCountry] = useState('US');
@@ -225,45 +226,141 @@ const ConnectStripe = () => {
         );
     };
 
-    if (loadingStatus) return <div style={{ padding: '1rem', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)' }}>Checking Stripe status...</div>;
-
     if (!profile) return null;
 
-    if (profile?.stripe_account_id) {
-        return (
-            <div style={{ marginBottom: '1.5rem' }}>
-                {renderStatus()}
-            </div>
-        );
-    }
+    const getBadge = () => {
+        if (profile?.stripe_account_id) {
+            if (loadingStatus) {
+                return { label: 'Checking...', bg: '#f1f5f9', color: '#475569' };
+            }
+            if (error) {
+                return { label: 'Error', bg: '#fef2f2', color: '#b91c1c' };
+            }
+            if (accountStatus) {
+                const currentlyDue = accountStatus.requirements?.currently_due || [];
+                const isFullyVerified = accountStatus.payouts_enabled && currentlyDue.length === 0;
+                if (isFullyVerified) {
+                    return { label: 'Active', bg: '#ecfdf5', color: '#047857' };
+                }
+                return { label: 'Action Required', bg: '#fffbeb', color: '#b45309' };
+            }
+        }
+        return { label: 'Not Connected', bg: '#f1f5f9', color: '#64748b' };
+    };
+
+    const badge = getBadge();
 
     return (
-        <div style={{ 
-            padding: '2rem', 
-            background: 'white', 
-            borderRadius: '16px', 
-            border: '1px solid #e2e8f0', 
-            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)',
-            marginBottom: '1.5rem' 
+        <div style={{
+            background: 'white',
+            borderRadius: '14px',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+            marginBottom: '1.5rem',
+            overflow: 'hidden'
         }}>
-            <h3 style={{ marginBottom: '0.5rem', fontWeight: '700', fontSize: '1.25rem', color: '#1e293b' }}>Payment Setup</h3>
-            <p style={{ marginBottom: '1.5rem', color: '#64748b', fontSize: '0.95rem', lineHeight: '1.5' }}>
-                To receive payouts from your sales, connect a Stripe account. Select your payout country then click the button below to be redirected to Stripe onboarding.
-            </p>
+            <button
+                type="button"
+                onClick={() => setIsOpen(prev => !prev)}
+                aria-expanded={isOpen}
+                style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    padding: '1rem 1.25rem',
+                    background: 'white',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                }}
+            >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                    <div style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '10px',
+                        background: '#f5f3ff',
+                        color: '#635bff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                    }}>
+                        <CreditCard size={18} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: '700', fontSize: '1rem', color: '#1e293b' }}>
+                                Payment Setup
+                            </span>
+                            <span style={{
+                                fontSize: '0.72rem',
+                                fontWeight: '700',
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                background: badge.bg,
+                                color: badge.color
+                            }}>
+                                {badge.label}
+                            </span>
+                        </div>
+                        <span style={{ fontSize: '0.82rem', color: '#64748b', display: 'block', marginTop: '2px' }}>
+                            {profile?.stripe_account_id
+                                ? 'Manage your Stripe payout account'
+                                : 'Connect a Stripe account to receive payouts'}
+                        </span>
+                    </div>
+                </div>
+                <ChevronDown
+                    size={20}
+                    style={{
+                        color: '#64748b',
+                        flexShrink: 0,
+                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s ease'
+                    }}
+                />
+            </button>
 
-            <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '600', color: '#475569', marginBottom: '0.5rem' }}>
-                    Payout Country
-                </label>
-                <SearchableCountrySelect value={selectedCountry} onChange={setSelectedCountry} />
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.375rem', display: 'block' }}>
-                    Select the country where you'll receive your payouts.
-                </span>
-            </div>
+            {isOpen && (
+                <div style={{
+                    padding: '1.25rem',
+                    borderTop: '1px solid #e2e8f0',
+                    background: '#fafbfc'
+                }}>
+                    {profile?.stripe_account_id ? (
+                        loadingStatus ? (
+                            <div style={{ padding: '0.75rem', color: '#64748b', fontSize: '0.9rem' }}>
+                                Checking Stripe status...
+                            </div>
+                        ) : (
+                            renderStatus()
+                        )
+                    ) : (
+                        <>
+                            <p style={{ marginBottom: '1.25rem', color: '#64748b', fontSize: '0.92rem', lineHeight: '1.5' }}>
+                                To receive payouts from your sales, connect a Stripe account. Select your payout country then click the button below to be redirected to Stripe onboarding.
+                            </p>
 
-            <Button onClick={handleConnect} disabled={loading} style={{ background: '#635bff', color: 'white', fontWeight: '600', padding: '0.75rem 1.5rem', borderRadius: '8px' }}>
-                {loading ? 'Redirecting to Stripe...' : 'Connect with Stripe'}
-            </Button>
+                            <div style={{ marginBottom: '1.25rem' }}>
+                                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '600', color: '#475569', marginBottom: '0.5rem' }}>
+                                    Payout Country
+                                </label>
+                                <SearchableCountrySelect value={selectedCountry} onChange={setSelectedCountry} />
+                                <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.375rem', display: 'block' }}>
+                                    Select the country where you'll receive your payouts.
+                                </span>
+                            </div>
+
+                            <Button onClick={handleConnect} disabled={loading} style={{ background: '#635bff', color: 'white', fontWeight: '600', padding: '0.75rem 1.5rem', borderRadius: '8px' }}>
+                                {loading ? 'Redirecting to Stripe...' : 'Connect with Stripe'}
+                            </Button>
+                        </>
+                    )}
+                </div>
+            )}
         </div>
     );
 };

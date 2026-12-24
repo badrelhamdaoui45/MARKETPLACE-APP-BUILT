@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS public.albums (
     is_free BOOLEAN DEFAULT FALSE,
     slug TEXT,
     is_published BOOLEAN DEFAULT false,
+    show_faces_public BOOLEAN DEFAULT false,
     pricing_package_id UUID REFERENCES public.pricing_packages(id),
     pricing_package_ids UUID[] DEFAULT '{}',
     pre_inscription_enabled BOOLEAN DEFAULT FALSE,

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import PhotoUpload from '../components/PhotoUpload';
+import AlbumFaceClassifier from '../components/AlbumFaceClassifier';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { ArrowLeft, Trash2, Upload, Eye, EyeOff, Share2, Copy, Check, Hash, Edit2, Save, X, Users, Smile } from 'lucide-react';
@@ -102,6 +103,7 @@ const AlbumDetails = () => {
     const [faceClusters, setFaceClusters] = useState([]);
     const [selectedCluster, setSelectedCluster] = useState(null);
     const [visiblePhotosCount, setVisiblePhotosCount] = useState(12);
+    const [selfieLabEnabled, setSelfieLabEnabled] = useState(false);
 
     // Popup management state
     const [albumPopup, setAlbumPopup] = useState({
@@ -192,6 +194,14 @@ const AlbumDetails = () => {
                 .eq('album_id', albumData.id);
 
             if (!countError) setSubscriberCount(count || 0);
+
+            // Check if Admin enabled Selfie Face Lab for photographers
+            const { data: selfieFlag } = await supabase
+                .from('platform_settings')
+                .select('value')
+                .eq('id', 'selfie_face_lab_enabled')
+                .maybeSingle();
+            setSelfieLabEnabled(selfieFlag?.value === 'true');
 
             return albumData;
         } catch (error) {
@@ -1152,6 +1162,11 @@ const AlbumDetails = () => {
                 </div>
                 <PhotoUpload albumId={album.id} onUploadComplete={fetchAlbumDetails} />
             </section>
+
+            {/* Selfie Face Lab (controlled from Admin Console -> Settings) */}
+            {selfieLabEnabled && (
+                <AlbumFaceClassifier album={album} photos={photos} />
+            )}
 
             {/* Photos Grid Section */}
             <section className="photos-section">

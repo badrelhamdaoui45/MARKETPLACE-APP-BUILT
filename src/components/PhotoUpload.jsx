@@ -140,7 +140,7 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                         .from('photos')
                         .select('id', { count: 'exact', head: true })
                         .in('album_id', albumIds);
-                    
+
                     if (!countError) {
                         currentUploadedCount = count || 0;
                     }
@@ -149,7 +149,7 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                 const uploadLimit = plan ? plan.upload_limit : 100;
                 if (currentUploadedCount + files.length > uploadLimit) {
                     alert(`Upload Blocked!\n\nYou have reached your subscription plan limit.\n\n- Current uploads: ${currentUploadedCount.toLocaleString()} photos\n- Attempting to upload: ${files.length.toLocaleString()} photos\n- Plan limit: ${uploadLimit.toLocaleString()} photos\n\nPlease upgrade your subscription plan in Settings to upload more photos.`);
-                    
+
                     if (fileInputRef.current) fileInputRef.current.value = '';
                     return;
                 }
@@ -174,7 +174,7 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                     .select('title')
                     .eq('album_id', albumId)
                     .range(page * pageSize, (page + 1) * pageSize - 1);
-                
+
                 if (fetchError) throw fetchError;
                 if (!dbPhotos || dbPhotos.length === 0) {
                     hasMore = false;
@@ -197,7 +197,7 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
 
         queueRef.current = [...filesList];
         const totalFiles = filesList.length;
-        
+
         let processedCount = 0;
         let successCount = 0;
         let failedCount = 0;
@@ -219,7 +219,7 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                 speed = Math.round((processedCount / elapsed) * 60); // photos per minute
                 const remaining = totalFiles - processedCount;
                 const remainingSec = remaining / (processedCount / elapsed);
-                
+
                 if (remainingSec > 3600) {
                     eta = `${Math.floor(remainingSec / 3600)}h ${Math.floor((remainingSec % 3600) / 60)}m`;
                 } else if (remainingSec > 60) {
@@ -266,7 +266,7 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
             if (pendingDbRecordsRef.current.length === 0) return;
             const recordsToInsert = [...pendingDbRecordsRef.current];
             pendingDbRecordsRef.current = [];
-            
+
             try {
                 const { error } = await supabase
                     .from('photos')
@@ -315,19 +315,33 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                 // 3. Generate Watermark
                 const watermarkedBlob = await watermarkImage(file, watermarkText);
 
-                // 4. Upload Watermarked (Public Bucket)
-                const { error: publicError } = await supabase.storage
-                    .from('public-photos')
-                    .upload(`${albumId}/${fileName}`, watermarkedBlob, {
+                // 4. Upload Watermarked Preview to Cloudflare R2 (zero egress)
+                const publicObjectKey = `${albumId}/${fileName}`;
+                const { data: r2Data, error: r2Error } = await supabase.functions.invoke('r2-upload', {
+                    body: {
+                        key: publicObjectKey,
                         contentType: 'image/jpeg'
-                    });
+                    }
+                });
 
-                if (publicError) throw publicError;
+                if (r2Error || !r2Data?.uploadUrl || !r2Data?.publicUrl) {
+                    throw new Error(r2Error?.message || r2Data?.error || 'Failed to get R2 upload URL');
+                }
 
-                // 5. Get Public URL
-                const { data: { publicUrl } } = supabase.storage
-                    .from('public-photos')
-                    .getPublicUrl(`${albumId}/${fileName}`);
+                const r2UploadResponse = await fetch(r2Data.uploadUrl, {
+                    method: 'PUT',
+                    body: watermarkedBlob,
+                    headers: {
+                        'Content-Type': 'image/jpeg'
+                    }
+                });
+
+                if (!r2UploadResponse.ok) {
+                    throw new Error(`R2 upload failed (HTTP ${r2UploadResponse.status})`);
+                }
+
+                // 5. Public R2 URL
+                const publicUrl = r2Data.publicUrl;
 
                 // 6. Buffer DB record
                 pendingDbRecordsRef.current.push({
@@ -356,7 +370,7 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                 failedCount++;
                 failedListRef.current.push({ name: file.name, error: error.message || "Upload failed" });
                 failedFilesObjectsRef.current.push(file);
-                
+
                 // Throttle updates to failed files list to prevent React flood
                 const now = Date.now();
                 if (now - lastFailedUpdateRef.current > 1000) {

@@ -35,14 +35,14 @@
 @media (max-width: 768px) {
     .navbar-container {
         padding: 0 1rem;
-        justify-content: space-between;
+        justify-content: flex-start;
     }
 }
 
 .navbar-logo {
     display: flex;
     align-items: center;
-    margin-right: 15rem;
+    margin-right: 6rem;
     text-decoration: none;
     flex-shrink: 0;
 }
@@ -85,7 +85,7 @@
 
 @media (max-width: 1200px) {
     .navbar-logo {
-        margin-right: 5rem;
+        margin-right: 3rem;
     }
 }
 
@@ -107,7 +107,7 @@
 
 .navbar-links {
     display: flex;
-    gap: 3rem;
+    gap: 2.25rem;
     align-items: center;
 }
 
@@ -126,7 +126,7 @@
 .nav-link {
     color: #1f2937;
     text-decoration: none;
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     transition: color 0.2s ease;
@@ -598,6 +598,30 @@
     font-size: 1.25rem;
     width: 24px;
     text-align: center;
+}
+
+.mobile-menu-lang-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1rem;
+    margin-bottom: 1rem;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+}
+
+.mobile-menu-lang-label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--text-primary);
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.mobile-menu-lang-switcher {
+    margin-right: 0;
+    padding: 0.35rem 0.75rem;
 }
 
 .mobile-auth-section {

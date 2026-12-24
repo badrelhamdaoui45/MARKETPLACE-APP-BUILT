@@ -471,6 +471,14 @@ const Cart = () => {
                 font-size: 0.9rem !important;
                 display: inline-flex;
                 align-items: center;
+                background: var(--secondary-cyan) !important;
+                border-color: var(--secondary-cyan) !important;
+                color: #ffffff !important;
+            }
+
+            .group-checkout-btn:hover:not(:disabled) {
+                background: var(--secondary-cyan-dark) !important;
+                border-color: var(--secondary-cyan-dark) !important;
             }
 
             .cart-summary-card {

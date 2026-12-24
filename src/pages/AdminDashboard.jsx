@@ -9,7 +9,7 @@ import { format, subDays, isAfter, startOfDay, parseISO } from 'date-fns';
 import {
     TrendingUp, Users, Image as ImageIcon, Briefcase,
     ChevronDown, Calendar, Filter, DollarSign, Search, Smile,
-    FileText, Plus, Trash2, Edit, Video, Mail, ShieldCheck, Sparkles, CreditCard, Hash
+    FileText, Plus, Trash2, Edit, Video, Mail, ShieldCheck, Sparkles, CreditCard, Hash, ScanFace
 } from 'lucide-react';
 import SkeletonPage from '../components/ui/SkeletonPage';
 import { testGeminiAPI, detectBibsBatch } from '../lib/gemini';
@@ -17,6 +17,7 @@ import { pingStripe } from '../lib/stripe/service';
 import Modal from '../components/ui/Modal';
 import AdminSmartDetector from '../components/admin/AdminSmartDetector';
 import AdminBuyersDirectory from '../components/admin/AdminBuyersDirectory';
+import AdminSelfieSearch from '../components/admin/AdminSelfieSearch';
 
 const AdminDashboard = () => {
     const [photographers, setPhotographers] = useState([]);
@@ -71,6 +72,8 @@ const AdminDashboard = () => {
     const [geminiTestResult, setGeminiTestResult] = useState(null);
     const [testingStripe, setTestingStripe] = useState(false);
     const [stripeTestResult, setStripeTestResult] = useState(null);
+    const [selfieLabEnabled, setSelfieLabEnabled] = useState(false);
+    const [savingSelfieLab, setSavingSelfieLab] = useState(false);
 
     // Pricing Plans State
     const [plans, setPlans] = useState([]);
@@ -94,7 +97,53 @@ const AdminDashboard = () => {
         fetchAllData();
         fetchResendSettings();
         fetchGeminiSettings();
+        fetchSelfieLabSetting();
     }, []);
+
+    const fetchSelfieLabSetting = async () => {
+        try {
+            const { data, error } = await supabase
+                .from('platform_settings')
+                .select('value')
+                .eq('id', 'selfie_face_lab_enabled')
+                .maybeSingle();
+
+            if (!error && data) {
+                setSelfieLabEnabled(data.value === 'true');
+            }
+        } catch (err) {
+            console.warn('Could not load Selfie Face Lab setting:', err);
+        }
+    };
+
+    const handleToggleSelfieLab = async (nextValue) => {
+        setSavingSelfieLab(true);
+        try {
+            const { error } = await supabase
+                .from('platform_settings')
+                .upsert({
+                    id: 'selfie_face_lab_enabled',
+                    value: nextValue ? 'true' : 'false',
+                    description: 'Enable Selfie Face Lab for photographers',
+                    updated_at: new Date().toISOString()
+                });
+
+            if (error) throw error;
+            setSelfieLabEnabled(nextValue);
+            setToastMessage(
+                nextValue
+                    ? 'Selfie Face Lab enabled for photographers!'
+                    : 'Selfie Face Lab disabled for photographers.'
+            );
+            setShowToast(true);
+            setTimeout(() => setShowToast(false), 3000);
+        } catch (err) {
+            console.error('Error updating Selfie Face Lab setting:', err);
+            alert('Failed to update Selfie Face Lab setting: ' + err.message);
+        } finally {
+            setSavingSelfieLab(false);
+        }
+    };
 
     const fetchAllData = async () => {
         try {
@@ -657,6 +706,12 @@ const AdminDashboard = () => {
                     onClick={() => setActiveTab('detector')}
                 >
                     Smart AI Detector
+                </button>
+                <button
+                    className={`admin-tab ${activeTab === 'selfie-lab' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('selfie-lab')}
+                >
+                    Selfie Face Lab
                 </button>
                 <button
                     className={`admin-tab ${activeTab === 'buyers' ? 'active' : ''}`}
@@ -1452,6 +1507,61 @@ const AdminDashboard = () => {
                         </div>
 
                         <div style={{ padding: '2rem' }}>
+                            {/* Selfie Face Lab Feature Toggle */}
+                            <div className="integration-card" style={{ marginBottom: '1.5rem' }}>
+                                <div className="integration-header">
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                        <div style={{ width: '40px', height: '40px', background: '#fffbeb', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706', border: '1px solid #fde68a' }}>
+                                            <ScanFace size={20} />
+                                        </div>
+                                        <div>
+                                            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '700', color: '#0f172a' }}>
+                                                Selfie Face Lab (Photographers)
+                                            </h3>
+                                            <p style={{ margin: 0, fontSize: '0.875rem', color: '#64748b' }}>
+                                                Allow photographers to run browser-side face classification &amp; grouping on their albums (free via face-api.js)
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                                        <div className="integration-status">
+                                            <div className={`status-dot ${selfieLabEnabled ? 'connected' : 'disconnected'}`}></div>
+                                            <span style={{ fontSize: '0.875rem', fontWeight: '600', color: selfieLabEnabled ? '#10b981' : '#64748b' }}>
+                                                {selfieLabEnabled ? 'Active' : 'Disabled'}
+                                            </span>
+                                        </div>
+                                        <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '26px', cursor: savingSelfieLab ? 'wait' : 'pointer', flexShrink: 0 }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={selfieLabEnabled}
+                                                disabled={savingSelfieLab}
+                                                onChange={(e) => handleToggleSelfieLab(e.target.checked)}
+                                                style={{ opacity: 0, width: 0, height: 0 }}
+                                            />
+                                            <span style={{
+                                                position: 'absolute',
+                                                inset: 0,
+                                                backgroundColor: selfieLabEnabled ? '#F5A623' : '#cbd5e1',
+                                                borderRadius: '34px',
+                                                transition: 'background-color 0.25s'
+                                            }}>
+                                                <span style={{
+                                                    position: 'absolute',
+                                                    height: '18px',
+                                                    width: '18px',
+                                                    left: '4px',
+                                                    bottom: '4px',
+                                                    backgroundColor: '#ffffff',
+                                                    borderRadius: '50%',
+                                                    transition: 'transform 0.25s',
+                                                    transform: selfieLabEnabled ? 'translateX(24px)' : 'translateX(0)'
+                                                }} />
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
                             {/* Resend.com Integration Card */}
                             <div className="integration-card">
                                 <div className="integration-header">
@@ -1772,6 +1882,14 @@ YOUR PRIMARY GOAL IS TO GROUP FACES OF THE SAME INDIVIDUAL ACROSS MULTIPLE IMAGE
                 activeTab === 'detector' && (
                     <div style={{ marginTop: '2rem' }}>
                         <AdminSmartDetector />
+                    </div>
+                )
+            }
+
+            {
+                activeTab === 'selfie-lab' && (
+                    <div style={{ marginTop: '2rem' }}>
+                        <AdminSelfieSearch />
                     </div>
                 )
             }

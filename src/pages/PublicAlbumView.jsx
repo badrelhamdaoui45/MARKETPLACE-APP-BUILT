@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import Button from '../components/ui/Button';
@@ -7,7 +7,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatPrice } from '../utils/currencies';
-import { ShoppingCart, Check, Plus, Lock, X, ZoomIn, ChevronLeft, ChevronRight, Gift, Search, Tag, ChevronDown, ChevronUp } from 'lucide-react';
+import { ShoppingCart, Check, Plus, Lock, X, ZoomIn, ChevronLeft, ChevronRight, Gift, Search, Tag, ChevronDown, ChevronUp, Users, ScanFace, Image as ImageIcon, Camera, Upload, Loader2 } from 'lucide-react';
 import DynamicPopup from '../components/DynamicPopup';
 import SkeletonAlbumView from '../components/ui/SkeletonAlbumView';
 
@@ -25,6 +25,16 @@ const PublicAlbumView = () => {
     const [selectedPhotoForView, setSelectedPhotoForView] = useState(null); // Lightbox state
     const [bibSearch, setBibSearch] = useState('');
     const [isPricingExpanded, setIsPricingExpanded] = useState(false);
+    const [faceClusters, setFaceClusters] = useState([]);
+    const [selectedFaceCluster, setSelectedFaceCluster] = useState(null);
+    const [activeAlbumTab, setActiveAlbumTab] = useState('photos'); // 'photos' | 'faces' | 'pricing'
+    const [selfieSearching, setSelfieSearching] = useState(false);
+    const [selfieError, setSelfieError] = useState('');
+    const [selfieCropUrl, setSelfieCropUrl] = useState(null);
+    const [selfieMatchedIds, setSelfieMatchedIds] = useState(null); // null = inactive, Set<photoId> = active
+    const [selfieDescriptorsAvailable, setSelfieDescriptorsAvailable] = useState(false);
+    const selfieUploadRef = useRef(null);
+    const selfieCameraRef = useRef(null);
 
     // Cart Interaction
     const { addToCart, removeFromCart, isInCart, cartItems, updateCartPackage } = useCart();
@@ -107,6 +117,41 @@ const PublicAlbumView = () => {
 
             if (photosError) throw photosError;
             setPhotos(photosData);
+
+            // Fetch detected face clusters if the photographer enabled public face browsing
+            if (albumData.show_faces_public) {
+                let clustersRes = await supabase
+                    .from('face_clusters')
+                    .select('id, label, photo_count, thumbnail_url, photo_faces (photo_id, descriptor)')
+                    .eq('album_id', albumData.id)
+                    .order('photo_count', { ascending: false });
+
+                if (clustersRes.error && clustersRes.error.message?.includes('descriptor')) {
+                    clustersRes = await supabase
+                        .from('face_clusters')
+                        .select('id, label, photo_count, thumbnail_url, photo_faces (photo_id)')
+                        .eq('album_id', albumData.id)
+                        .order('photo_count', { ascending: false });
+                }
+
+                if (!clustersRes.error && clustersRes.data) {
+                    setFaceClusters(clustersRes.data);
+                    const hasDesc = clustersRes.data.some((c) =>
+                        (c.photo_faces || []).some((pf) => Array.isArray(pf.descriptor) && pf.descriptor.length > 0)
+                    );
+                    setSelfieDescriptorsAvailable(hasDesc);
+                } else {
+                    setFaceClusters([]);
+                    setSelfieDescriptorsAvailable(false);
+                }
+            } else {
+                setFaceClusters([]);
+                setSelfieDescriptorsAvailable(false);
+            }
+            setSelectedFaceCluster(null);
+            setSelfieMatchedIds(null);
+            setSelfieCropUrl(null);
+            setSelfieError('');
         } catch (error) {
             console.error('Error fetching details:', error);
         } finally {
@@ -223,9 +268,88 @@ const PublicAlbumView = () => {
     const pkgName = getPackageName();
     const hasPackages = packages.length > 0;
 
-    const filteredPhotos = bibSearch.trim() === ''
-        ? photos
-        : photos.filter(p => p.bib_numbers?.some(b => b.includes(bibSearch.trim())));
+    const handleSelfieFileSearch = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setSelfieSearching(true);
+        setSelfieError('');
+        let objectUrl = null;
+
+        try {
+            const indexedFaces = [];
+            for (const cluster of faceClusters) {
+                for (const pf of cluster.photo_faces || []) {
+                    if (Array.isArray(pf.descriptor) && pf.descriptor.length > 0) {
+                        indexedFaces.push({
+                            photoId: pf.photo_id,
+                            descriptor: pf.descriptor,
+                        });
+                    }
+                }
+            }
+
+            if (indexedFaces.length === 0) {
+                setSelfieError('Selfie matching is not indexed yet for this album. You can tap a detected face below instead.');
+                return;
+            }
+
+            const faceLib = await import('../lib/faceRecognition');
+            const loaded = await faceLib.loadImageFromFile(file);
+            objectUrl = loaded.objectUrl;
+
+            const selfieFace = await faceLib.detectSelfieFace(loaded.img);
+            if (!selfieFace) {
+                setSelfieError('No face detected in that photo. Please try a clearer front-facing selfie.');
+                return;
+            }
+
+            const matches = faceLib.matchSelfieAgainstFaces(
+                selfieFace.descriptor,
+                indexedFaces,
+                0.55
+            );
+
+            setSelfieCropUrl(selfieFace.thumbnail || null);
+            if (matches.length === 0) {
+                setSelfieMatchedIds(null);
+                setSelfieError('No matching photos found for this selfie. Try another clear front-facing photo or browse the detected faces below.');
+                return;
+            }
+
+            setSelectedFaceCluster(null);
+            setSelfieMatchedIds(new Set(matches.map((m) => m.photoId)));
+            setActiveAlbumTab('photos');
+        } catch (err) {
+            console.error('Selfie search error:', err);
+            setSelfieError('Could not process selfie right now. Please try again.');
+        } finally {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            setSelfieSearching(false);
+            if (selfieUploadRef.current) selfieUploadRef.current.value = '';
+            if (selfieCameraRef.current) selfieCameraRef.current.value = '';
+        }
+    };
+
+    const clearAllFaceFilters = () => {
+        setSelectedFaceCluster(null);
+        setSelfieMatchedIds(null);
+        setSelfieCropUrl(null);
+        setSelfieError('');
+    };
+
+    const selectedFacePhotoIds = selectedFaceCluster
+        ? new Set((selectedFaceCluster.photo_faces || []).map((pf) => pf.photo_id))
+        : null;
+
+    const filteredPhotos = photos.filter((p) => {
+        const matchesFace = !selectedFacePhotoIds || selectedFacePhotoIds.has(p.id);
+        const matchesSelfie = !selfieMatchedIds || selfieMatchedIds.has(p.id);
+        const matchesBib =
+            bibSearch.trim() === '' ||
+            p.bib_numbers?.some((b) => b.includes(bibSearch.trim()));
+        return matchesFace && matchesSelfie && matchesBib;
+    });
 
     return (
         <div className="album-view-container">
@@ -297,7 +421,7 @@ const PublicAlbumView = () => {
                                 <div className="hero-overlay"></div>
                             </div>
                         )}
-                        
+
                         <div className="hero-content">
                             <div className="hero-main-info">
                                 <div className="photographer-badge-premium">
@@ -313,7 +437,7 @@ const PublicAlbumView = () => {
 
                                 <h1 className="hero-title">{album.title}</h1>
                                 {album.description && <p className="hero-description">{album.description}</p>}
-                                
+
                                 <div className="hero-meta-row">
                                     <div className="meta-item">
                                         <Search size={14} />
@@ -341,63 +465,325 @@ const PublicAlbumView = () => {
                         </div>
                     </div>
 
+                    <div className="album-nav-bar-wrapper">
+                        <nav className="album-nav-bar" aria-label="Album navigation">
+                            <button
+                                type="button"
+                                className={`album-nav-tab ${activeAlbumTab === 'photos' ? 'active' : ''}`}
+                                onClick={() => setActiveAlbumTab('photos')}
+                            >
+                                <ImageIcon size={16} />
+                                <span>All Photos</span>
+                                <span className="album-nav-count">{photos.length}</span>
+                            </button>
+
+                            {album.show_faces_public && faceClusters.length > 0 && (
+                                <button
+                                    type="button"
+                                    className={`album-nav-tab ${activeAlbumTab === 'faces' ? 'active' : ''}`}
+                                    onClick={() => setActiveAlbumTab('faces')}
+                                >
+                                    <ScanFace size={16} />
+                                    <span>Search by Selfie</span>
+                                    <span className="album-nav-count">{faceClusters.length}</span>
+                                </button>
+                            )}
+
+                            <button
+                                type="button"
+                                className={`album-nav-tab ${activeAlbumTab === 'pricing' ? 'active' : ''}`}
+                                onClick={() => setActiveAlbumTab('pricing')}
+                            >
+                                <Tag size={16} />
+                                <span>Pricing Details</span>
+                            </button>
+                        </nav>
+                    </div>
+
                     <div className="album-content-layout">
-                        {/* Left/Top: Photos Grid */}
+                        {/* Left/Top: Photos Grid OR Detected Faces OR Pricing Details */}
                         <div className="photos-section">
 
-                            <div className="photos-grid">
-                                {filteredPhotos.map(photo => {
-                                    const selected = isInCart(photo.id);
-                                    return (
-                                        <div key={photo.id} className="photo-card-wrapper">
-                                            <div
-                                                onClick={() => setSelectedPhotoForView(photo)}
-                                                className={`photo-item ${selected ? 'selected' : ''}`}
-                                            >
-                                                <img
-                                                    src={photo.watermarked_url}
-                                                    alt={photo.title}
-                                                    loading="lazy"
-                                                />
+                            {activeAlbumTab === 'pricing' ? (
+                                <div className="public-pricing-tab-panel">
+                                    <div className="public-faces-header">
+                                        <div>
+                                            <h3>
+                                                <Tag size={20} /> Pricing Details
+                                            </h3>
+                                            <p>
+                                                {album.is_free
+                                                    ? 'This album is free to download.'
+                                                    : 'Review album pricing and volume discount packages below.'}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            className="buy-button action-btn"
+                                            style={{ width: 'auto', height: '42px', padding: '0 1.25rem', fontSize: '0.85rem' }}
+                                            onClick={() => navigate('/cart')}
+                                        >
+                                            <ShoppingCart size={16} style={{ marginRight: '8px' }} />
+                                            {t('pub_view_cart')} ({cartItems.length})
+                                        </Button>
+                                    </div>
 
-                                                {/* Zoom Overlay */}
-                                                <div className="photo-view-overlay">
-                                                    <div className="zoom-icon-wrapper">
-                                                        <ZoomIn size={24} strokeWidth={2.5} />
-                                                    </div>
-                                                </div>
-
-                                                {selected && <div className="selected-status-badge"><Check size={12} /></div>}
-                                                {selected && <div className="selected-border" />}
-                                            </div>
-                                            {photo.bib_numbers && photo.bib_numbers.length > 0 && (
-                                                <div className="photo-bottom-info">
-                                                    <div className="bib-tags">
-                                                        {photo.bib_numbers.map((bib, i) => (
-                                                            <span key={i} className="bib-tag">#{bib}</span>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            )}
-                                            <div className="photo-actions">
-                                                <Button
-                                                    variant="outline"
-                                                    className={`add-to-cart-btn action-btn cart-btn-grid ${selected ? 'in-cart' : ''}`}
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        const btn = e.currentTarget;
-                                                        btn.classList.add('animate-orange');
-                                                        setTimeout(() => btn.classList.remove('animate-orange'), 600);
-                                                        toggleCartItem(photo);
-                                                    }}
-                                                >
-                                                    {selected ? t('cart_remove') : t('pub_add_cart')}
-                                                </Button>
+                                    {album.is_free ? (
+                                        <div className="pricing-tab-free-box">
+                                            <Gift size={28} color="#059669" />
+                                            <div>
+                                                <strong>Free Album</strong>
+                                                <p>All photos in this album can be claimed and downloaded for free.</p>
                                             </div>
                                         </div>
-                                    );
-                                })}
-                            </div>
+                                    ) : packages.length > 0 ? (
+                                        <div className="pricing-tab-packages">
+                                            {packages.map((pkg) => (
+                                                <div
+                                                    key={pkg.id}
+                                                    className={`pricing-tab-card ${selectedPackage?.id === pkg.id ? 'active' : ''}`}
+                                                    onClick={() => handlePackageChange(pkg)}
+                                                >
+                                                    <div className="pricing-tab-card-head">
+                                                        <div>
+                                                            <h4>{pkg.name}</h4>
+                                                            <span className="pricing-tab-type">{pkg.package_type}</span>
+                                                        </div>
+                                                        {selectedPackage?.id === pkg.id && (
+                                                            <span className="pricing-tab-selected">Selected</span>
+                                                        )}
+                                                    </div>
+                                                    {pkg.description && (
+                                                        <p className="pricing-tab-desc">{pkg.description}</p>
+                                                    )}
+                                                    {pkg.tiers && pkg.tiers.length > 0 && (
+                                                        <div className="tiers-list">
+                                                            {[...pkg.tiers]
+                                                                .sort((a, b) => a.quantity - b.quantity)
+                                                                .map((tier, idx) => (
+                                                                    <div key={idx} className="tier-item">
+                                                                        <span>{tier.quantity}+ {t('pricing_photos')}</span>
+                                                                        <span className="tier-price">
+                                                                            {formatPrice(tier.price, album.profiles?.currency)} <small>/{t('pub_photo')}</small>
+                                                                        </span>
+                                                                    </div>
+                                                                ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="pricing-tab-single-box">
+                                            <span>Full Album Access</span>
+                                            <strong>{formatPrice(album.price, album.profiles?.currency)}</strong>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : activeAlbumTab === 'faces' && album.show_faces_public && faceClusters.length > 0 ? (
+                                <div className="public-faces-tab-panel">
+                                    {/* Upload / Take Selfie Matching Box */}
+                                    <div className="public-selfie-box">
+                                        <div className="public-selfie-box-info">
+                                            <div className="public-selfie-icon">
+                                                <ScanFace size={22} />
+                                            </div>
+                                            <div>
+                                                <h4>Find Your Photos With a Selfie</h4>
+                                                <p>
+                                                    Upload a photo or take a quick selfie to find all your pictures instantly.
+                                                    Your selfie stays on your device and is never stored.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="public-selfie-actions">
+                                            <button
+                                                type="button"
+                                                className="public-selfie-btn primary"
+                                                disabled={selfieSearching || !selfieDescriptorsAvailable}
+                                                onClick={() => selfieUploadRef.current?.click()}
+                                            >
+                                                {selfieSearching ? <Loader2 size={16} className="selfie-spin" /> : <Upload size={16} />}
+                                                <span>{selfieSearching ? 'Searching...' : 'Upload Selfie'}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="public-selfie-btn"
+                                                disabled={selfieSearching || !selfieDescriptorsAvailable}
+                                                onClick={() => selfieCameraRef.current?.click()}
+                                            >
+                                                <Camera size={16} />
+                                                <span>Take Photo</span>
+                                            </button>
+                                            <input
+                                                ref={selfieUploadRef}
+                                                type="file"
+                                                accept="image/*"
+                                                hidden
+                                                onChange={handleSelfieFileSearch}
+                                            />
+                                            <input
+                                                ref={selfieCameraRef}
+                                                type="file"
+                                                accept="image/*"
+                                                capture="user"
+                                                hidden
+                                                onChange={handleSelfieFileSearch}
+                                            />
+                                        </div>
+                                        {!selfieDescriptorsAvailable && (
+                                            <p className="public-selfie-note">
+                                                Selfie image matching requires the photographer to re-save face clusters with descriptors enabled. You can still tap any detected face below.
+                                            </p>
+                                        )}
+                                        {selfieError && (
+                                            <p className="public-selfie-error">{selfieError}</p>
+                                        )}
+                                    </div>
+
+                                    <div className="public-faces-header">
+                                        <div>
+                                            <h3>
+                                                <Users size={18} /> Or Browse Detected Faces ({faceClusters.length})
+                                            </h3>
+                                            <p>Tap a face to view every picture of that person in this album.</p>
+                                        </div>
+                                        {(selectedFaceCluster || selfieMatchedIds) && (
+                                            <button
+                                                type="button"
+                                                className="clear-face-filter-btn"
+                                                onClick={() => {
+                                                    clearAllFaceFilters();
+                                                    setActiveAlbumTab('photos');
+                                                }}
+                                            >
+                                                <X size={14} /> Clear Filter
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="public-faces-grid">
+                                        {faceClusters.map((cluster) => (
+                                            <button
+                                                type="button"
+                                                key={cluster.id}
+                                                className={`public-face-card ${selectedFaceCluster?.id === cluster.id ? 'active' : ''}`}
+                                                onClick={() => {
+                                                    setSelfieMatchedIds(null);
+                                                    setSelfieCropUrl(null);
+                                                    setSelectedFaceCluster(cluster);
+                                                    setActiveAlbumTab('photos');
+                                                }}
+                                            >
+                                                <div className="public-face-avatar-lg">
+                                                    {cluster.thumbnail_url ? (
+                                                        <img src={cluster.thumbnail_url} alt={cluster.label || 'Person'} loading="lazy" />
+                                                    ) : (
+                                                        <Users size={28} />
+                                                    )}
+                                                </div>
+                                                <span className="public-face-label">{cluster.label || 'Person'}</span>
+                                                <span className="public-face-count">
+                                                    {cluster.photo_count || (cluster.photo_faces?.length || 0)} photo{(cluster.photo_count || cluster.photo_faces?.length || 0) !== 1 ? 's' : ''}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    {(selectedFaceCluster || selfieMatchedIds) && (
+                                        <div className="active-face-filter-bar">
+                                            <div className="active-face-info">
+                                                {(selfieCropUrl || selectedFaceCluster?.thumbnail_url) ? (
+                                                    <img
+                                                        src={selfieCropUrl || selectedFaceCluster?.thumbnail_url}
+                                                        alt={selfieMatchedIds ? 'Selfie match' : selectedFaceCluster?.label}
+                                                        className="active-face-mini-avatar"
+                                                    />
+                                                ) : (
+                                                    <Users size={16} />
+                                                )}
+                                                <span>
+                                                    {selfieMatchedIds ? (
+                                                        <>Matched <strong>{filteredPhotos.length} photo{filteredPhotos.length !== 1 ? 's' : ''}</strong> from your selfie</>
+                                                    ) : (
+                                                        <>Showing <strong>{selectedFaceCluster.label}</strong> ({filteredPhotos.length} photo{filteredPhotos.length !== 1 ? 's' : ''})</>
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                                <button
+                                                    type="button"
+                                                    className="clear-face-filter-btn"
+                                                    onClick={() => setActiveAlbumTab('faces')}
+                                                >
+                                                    <ScanFace size={14} /> {selfieMatchedIds ? 'New Selfie' : 'Change Face'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="clear-face-filter-btn"
+                                                    onClick={clearAllFaceFilters}
+                                                >
+                                                    <X size={14} /> Show All
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className="photos-grid">
+                                        {filteredPhotos.map(photo => {
+                                            const selected = isInCart(photo.id);
+                                            return (
+                                                <div key={photo.id} className="photo-card-wrapper">
+                                                    <div
+                                                        onClick={() => setSelectedPhotoForView(photo)}
+                                                        className={`photo-item ${selected ? 'selected' : ''}`}
+                                                    >
+                                                        <img
+                                                            src={photo.watermarked_url}
+                                                            alt={photo.title}
+                                                            loading="lazy"
+                                                        />
+
+                                                        {/* Zoom Overlay */}
+                                                        <div className="photo-view-overlay">
+                                                            <div className="zoom-icon-wrapper">
+                                                                <ZoomIn size={24} strokeWidth={2.5} />
+                                                            </div>
+                                                        </div>
+
+                                                        {selected && <div className="selected-status-badge"><Check size={12} /></div>}
+                                                        {selected && <div className="selected-border" />}
+                                                    </div>
+                                                    {photo.bib_numbers && photo.bib_numbers.length > 0 && (
+                                                        <div className="photo-bottom-info">
+                                                            <div className="bib-tags">
+                                                                {photo.bib_numbers.map((bib, i) => (
+                                                                    <span key={i} className="bib-tag">#{bib}</span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                    <div className="photo-actions">
+                                                        <Button
+                                                            variant="outline"
+                                                            className={`add-to-cart-btn action-btn cart-btn-grid ${selected ? 'in-cart' : ''}`}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                const btn = e.currentTarget;
+                                                                btn.classList.add('animate-orange');
+                                                                setTimeout(() => btn.classList.remove('animate-orange'), 600);
+                                                                toggleCartItem(photo);
+                                                            }}
+                                                        >
+                                                            {selected ? t('cart_remove') : t('pub_add_cart')}
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </>
+                            )}
                         </div>
 
                         {/* Right/Bottom: Purchase Card */}
@@ -740,6 +1126,8 @@ const PublicAlbumView = () => {
                 }
 
                 .album-view-container {
+                    width: 100%;
+                    box-sizing: border-box;
                     padding: var(--spacing-xl);
                     max-width: 1400px;
                     margin: 0 auto;
@@ -747,14 +1135,17 @@ const PublicAlbumView = () => {
                 }
 
                 .album-content-layout {
+                    width: 100%;
                     display: grid;
-                    grid-template-columns: 1fr 350px;
+                    grid-template-columns: minmax(0, 1fr) 350px;
                     gap: var(--spacing-2xl);
                     align-items: start;
                 }
 
                 .album-hero-section {
                     position: relative;
+                    width: calc(100% + 4rem);
+                    box-sizing: border-box;
                     margin: -2rem -2rem 2.5rem -2rem;
                     padding: 4rem 4rem 3rem;
                     min-height: 300px;
@@ -915,6 +1306,7 @@ const PublicAlbumView = () => {
 
                 @media (max-width: 1024px) {
                     .album-hero-section {
+                        width: calc(100% + 2rem);
                         margin: -1rem -1rem 2rem -1rem;
                         padding: 4rem 2rem 3rem;
                         min-height: auto;
@@ -1330,6 +1722,446 @@ const PublicAlbumView = () => {
                     to { opacity: 1; transform: translateY(0); }
                 }
 
+                .album-nav-bar-wrapper {
+                    width: 100%;
+                    max-width: 1400px;
+                    margin: 0 auto 1.25rem;
+                    padding: 0;
+                    box-sizing: border-box;
+                }
+
+                .album-nav-bar {
+                    display: inline-flex;
+                    flex-wrap: wrap;
+                    gap: 0.5rem;
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 4px;
+                    padding: 0.35rem;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+                }
+
+                .album-nav-tab {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.45rem;
+                    border: 1px solid transparent;
+                    background: transparent;
+                    color: #334155;
+                    font-size: 0.85rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.03em;
+                    padding: 0.65rem 1.1rem;
+                    border-radius: 4px;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                }
+
+                .album-nav-tab:hover {
+                    background: #f8fafc;
+                    color: #0f172a;
+                    border-color: #cbd5e1;
+                }
+
+                .album-nav-tab.active {
+                    background: var(--secondary-cyan);
+                    border-color: var(--secondary-cyan);
+                    color: #ffffff;
+                }
+
+                .album-nav-count {
+                    font-size: 0.72rem;
+                    font-weight: 800;
+                    padding: 1px 7px;
+                    border-radius: 3px;
+                    background: #f1f5f9;
+                    color: #334155;
+                }
+
+                .album-nav-tab.active .album-nav-count {
+                    background: rgba(255, 255, 255, 0.25);
+                    color: #ffffff;
+                }
+
+                .public-pricing-tab-panel,
+                .public-faces-tab-panel {
+                    width: 100%;
+                    box-sizing: border-box;
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 6px;
+                    padding: 1.5rem;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+                }
+
+                .pricing-tab-free-box {
+                    display: flex;
+                    align-items: center;
+                    gap: 1rem;
+                    background: #ecfdf5;
+                    border: 1px solid #a7f3d0;
+                    border-radius: 4px;
+                    padding: 1.25rem;
+                    color: #065f46;
+                }
+
+                .pricing-tab-free-box p {
+                    margin: 0.2rem 0 0;
+                    font-size: 0.88rem;
+                }
+
+                .pricing-tab-packages {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+                    gap: 1rem;
+                }
+
+                .pricing-tab-card {
+                    border: 1.5px solid #e2e8f0;
+                    border-radius: 4px;
+                    padding: 1.15rem;
+                    background: #f8fafc;
+                    cursor: pointer;
+                    transition: border-color 0.2s, background 0.2s;
+                }
+
+                .pricing-tab-card:hover,
+                .pricing-tab-card.active {
+                    border-color: var(--secondary-cyan);
+                    background: #fffbeb;
+                }
+
+                .pricing-tab-card-head {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-start;
+                    gap: 0.5rem;
+                    margin-bottom: 0.5rem;
+                }
+
+                .pricing-tab-card-head h4 {
+                    margin: 0 0 0.2rem;
+                    font-size: 1rem;
+                    font-weight: 800;
+                    color: #0f172a;
+                }
+
+                .pricing-tab-type {
+                    font-size: 0.7rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    color: #64748b;
+                }
+
+                .pricing-tab-selected {
+                    font-size: 0.7rem;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    background: var(--secondary-cyan);
+                    color: #fff;
+                    padding: 2px 8px;
+                    border-radius: 3px;
+                }
+
+                .pricing-tab-desc {
+                    margin: 0 0 0.85rem;
+                    font-size: 0.85rem;
+                    color: #475569;
+                }
+
+                .pricing-tab-single-box {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    padding: 1.25rem;
+                    background: #f8fafc;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 4px;
+                    font-size: 1rem;
+                    color: #334155;
+                }
+
+                .pricing-tab-single-box strong {
+                    font-size: 1.35rem;
+                    font-weight: 800;
+                    color: #0f172a;
+                }
+
+                .public-faces-header {
+                    display: flex;
+                    align-items: flex-start;
+                    justify-content: space-between;
+                    gap: 0.75rem;
+                    margin-bottom: 1.25rem;
+                    flex-wrap: wrap;
+                }
+
+                .public-selfie-box {
+                    background: #fffbeb;
+                    border: 1.5px solid #fde68a;
+                    border-radius: 4px;
+                    padding: 1.15rem 1.25rem;
+                    margin-bottom: 1.5rem;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.9rem;
+                }
+
+                .public-selfie-box-info {
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 0.85rem;
+                }
+
+                .public-selfie-icon {
+                    width: 42px;
+                    height: 42px;
+                    border-radius: 4px;
+                    background: var(--secondary-cyan);
+                    color: #ffffff;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                }
+
+                .public-selfie-box-info h4 {
+                    margin: 0 0 0.2rem;
+                    font-size: 1rem;
+                    font-weight: 800;
+                    color: #0f172a;
+                }
+
+                .public-selfie-box-info p {
+                    margin: 0;
+                    font-size: 0.84rem;
+                    color: #475569;
+                    line-height: 1.45;
+                }
+
+                .public-selfie-actions {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 0.6rem;
+                }
+
+                .public-selfie-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.45rem;
+                    padding: 0.65rem 1.1rem;
+                    border-radius: 4px;
+                    border: 1.5px solid #cbd5e1;
+                    background: #ffffff;
+                    color: #0f172a;
+                    font-size: 0.82rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.03em;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                }
+
+                .public-selfie-btn.primary {
+                    background: var(--secondary-cyan);
+                    border-color: var(--secondary-cyan);
+                    color: #ffffff;
+                }
+
+                .public-selfie-btn.primary:hover:not(:disabled) {
+                    background: var(--secondary-cyan-dark);
+                    border-color: var(--secondary-cyan-dark);
+                }
+
+                .public-selfie-btn:hover:not(:disabled) {
+                    border-color: var(--secondary-cyan);
+                }
+
+                .public-selfie-btn:disabled {
+                    opacity: 0.6;
+                    cursor: not-allowed;
+                }
+
+                .public-selfie-note {
+                    margin: 0;
+                    font-size: 0.78rem;
+                    color: #92400e;
+                }
+
+                .public-selfie-error {
+                    margin: 0;
+                    padding: 0.6rem 0.8rem;
+                    background: #fef2f2;
+                    border: 1px solid #fecaca;
+                    border-radius: 4px;
+                    color: #991b1b;
+                    font-size: 0.82rem;
+                    font-weight: 600;
+                }
+
+                .selfie-spin {
+                    animation: selfieTabSpin 0.9s linear infinite;
+                }
+
+                @keyframes selfieTabSpin {
+                    from { transform: rotate(0deg); }
+                    to { transform: rotate(360deg); }
+                }
+
+                .public-faces-header h3 {
+                    margin: 0 0 0.25rem;
+                    display: flex;
+                    align-items: center;
+                    gap: 0.5rem;
+                    font-size: 1.15rem;
+                    font-weight: 800;
+                    color: #0f172a;
+                }
+
+                .public-faces-header p {
+                    margin: 0;
+                    font-size: 0.86rem;
+                    color: #64748b;
+                }
+
+                .public-faces-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+                    gap: 1rem;
+                }
+
+                .public-face-card {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 0.45rem;
+                    background: #f8fafc;
+                    border: 2px solid #e2e8f0;
+                    border-radius: 16px;
+                    padding: 0.9rem 0.65rem;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                }
+
+                .public-face-card:hover {
+                    border-color: var(--secondary-cyan);
+                    transform: translateY(-2px);
+                    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.06);
+                }
+
+                .public-face-card.active {
+                    border-color: var(--secondary-cyan);
+                    background: #fffbeb;
+                }
+
+                .public-face-avatar-lg {
+                    width: 72px;
+                    height: 72px;
+                    border-radius: 50%;
+                    overflow: hidden;
+                    background: #e2e8f0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: #475569;
+                }
+
+                .public-face-avatar-lg img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    display: block;
+                }
+
+                .active-face-filter-bar {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 0.75rem;
+                    flex-wrap: wrap;
+                    background: #fffbeb;
+                    border: 1px solid #fde68a;
+                    border-radius: 12px;
+                    padding: 0.65rem 1rem;
+                    margin-bottom: 1rem;
+                }
+
+                .active-face-info {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.6rem;
+                    font-size: 0.88rem;
+                    color: #78350f;
+                }
+
+                .active-face-mini-avatar {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 50%;
+                    object-fit: cover;
+                    border: 2px solid var(--secondary-cyan);
+                }
+
+                .clear-face-filter-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.35rem;
+                    border: 1px solid #cbd5e1;
+                    background: #ffffff;
+                    color: #334155;
+                    border-radius: 4px;
+                    padding: 0.4rem 0.85rem;
+                    font-size: 0.78rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    cursor: pointer;
+                }
+
+                .clear-face-filter-btn:hover {
+                    border-color: var(--secondary-cyan);
+                    color: var(--secondary-cyan-dark);
+                }
+
+                .public-face-label {
+                    font-size: 0.82rem;
+                    font-weight: 700;
+                    color: #0f172a;
+                    white-space: nowrap;
+                }
+
+                .public-face-count {
+                    font-size: 0.72rem;
+                    font-weight: 600;
+                    color: #64748b;
+                }
+
+                @media (max-width: 640px) {
+                    .album-nav-bar-wrapper {
+                        padding: 0 0.75rem;
+                    }
+                    .album-nav-bar {
+                        width: 100%;
+                        display: flex;
+                        overflow-x: auto;
+                        flex-wrap: nowrap;
+                    }
+                    .album-nav-tab {
+                        flex: 0 0 auto;
+                        padding: 0.55rem 0.8rem;
+                        font-size: 0.8rem;
+                    }
+                    .public-faces-grid {
+                        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+                        gap: 0.65rem;
+                    }
+                    .public-face-avatar-lg {
+                        width: 58px;
+                        height: 58px;
+                    }
+                }
+
                 .bib-search-container {
                     margin-bottom: 1.5rem;
                     padding: 4px;
@@ -1529,6 +2361,14 @@ const PublicAlbumView = () => {
                     display: flex;
                     justify-content: center;
                     align-items: center;
+                    background: var(--secondary-cyan) !important;
+                    border-color: var(--secondary-cyan) !important;
+                    color: #ffffff !important;
+                }
+
+                .buy-button:hover:not(:disabled) {
+                    background: var(--secondary-cyan-dark) !important;
+                    border-color: var(--secondary-cyan-dark) !important;
                 }
 
                 .cart-btn-grid {
