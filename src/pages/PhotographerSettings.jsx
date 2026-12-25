@@ -375,6 +375,7 @@ const PhotographerSettings = () => {
                                     onChange={handleInputChange}
                                     placeholder="+212 600000000"
                                 />
+                                <small className="input-hint">Include country code. Runners will message this number from My Purchases if they need help with an order.</small>
                             </div>
 
                             <div className="form-group">

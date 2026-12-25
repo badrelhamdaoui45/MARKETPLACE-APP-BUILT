@@ -348,7 +348,7 @@ const RunnerProfile = () => {
                     *,
                     albums:album_id (
                         *,
-                        profiles:photographer_id(full_name)
+                        profiles:photographer_id(full_name, whatsapp)
                     )
                 `)
                 .eq('id', txId);
@@ -370,7 +370,7 @@ const RunnerProfile = () => {
                     *,
                     albums:album_id (
                         *,
-                        profiles:photographer_id(full_name)
+                        profiles:photographer_id(full_name, whatsapp)
                     )
                 `)
                 .eq('stripe_payment_intent_id', sessionId);
@@ -391,7 +391,7 @@ const RunnerProfile = () => {
                   *,
                   albums:album_id (
                     *,
-                    profiles:photographer_id(full_name)
+                    profiles:photographer_id(full_name, whatsapp)
                   )
                 `)
                 .eq('buyer_id', userId)
@@ -405,6 +405,42 @@ const RunnerProfile = () => {
         }
     };
 
+
+    const getWhatsAppSupportUrl = (tx) => {
+        const supportRaw =
+            tx.albums?.profiles?.whatsapp ||
+            import.meta.env.VITE_SUPPORT_WHATSAPP ||
+            '';
+        const phoneDigits = supportRaw.replace(/[^\d]/g, '');
+
+        const lines = [
+            'Hello, I need help with my order / payment:',
+            `Order Number: ${tx.order_number || 'N/A'}`,
+            `Transaction ID: ${tx.id}`,
+            `Album: ${tx.albums?.title || 'N/A'}`,
+            `Photographer: ${tx.albums?.profiles?.full_name || 'N/A'}`,
+            `Amount: ${formatPrice(tx.amount, tx.currency)}`,
+            `Payment Method: ${tx.payment_method || 'stripe'}`,
+            `Status: ${tx.status || 'unknown'}`,
+            `Date: ${new Date(tx.created_at).toLocaleString()}`,
+            `Buyer Email: ${tx.buyer_email || user?.email || 'N/A'}`,
+        ];
+
+        if (tx.stripe_payment_intent_id) {
+            lines.push(`Payment Ref: ${tx.stripe_payment_intent_id}`);
+        }
+        if (tx.unlocked_photo_ids?.length) {
+            lines.push(`Photos Count: ${tx.unlocked_photo_ids.length}`);
+        }
+        if (tx.payment_proof_url) {
+            lines.push(`Payment Proof: ${tx.payment_proof_url}`);
+        }
+
+        const encodedText = encodeURIComponent(lines.join('\n'));
+        return phoneDigits
+            ? `https://wa.me/${phoneDigits}?text=${encodedText}`
+            : `https://wa.me/?text=${encodedText}`;
+    };
 
     const copyToClipboard = (text, label, orderId = null) => {
         if (!text) return;
@@ -617,6 +653,15 @@ const RunnerProfile = () => {
                                         </>
                                     )}
                                 </div>
+                                <a
+                                    href={getWhatsAppSupportUrl(tx)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="whatsapp-support-btn"
+                                >
+                                    <MessageSquare size={15} />
+                                    <span>Need Help? Contact us on WhatsApp</span>
+                                </a>
                             </div>
                         </div>
                     ))}
@@ -782,6 +827,31 @@ const RunnerProfile = () => {
                     padding: var(--spacing-sm) var(--spacing-lg);
                     background: var(--bg-secondary);
                     border-top: 1px solid var(--border-light);
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 0.75rem;
+                    flex-wrap: wrap;
+                }
+
+                .whatsapp-support-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.45rem;
+                    padding: 0.4rem 0.85rem;
+                    border-radius: 6px;
+                    background: #25D366;
+                    color: #ffffff;
+                    font-size: 0.78rem;
+                    font-weight: 700;
+                    text-decoration: none;
+                    transition: background 0.2s, transform 0.15s;
+                    white-space: nowrap;
+                }
+
+                .whatsapp-support-btn:hover {
+                    background: #1da851;
+                    transform: translateY(-1px);
                 }
 
                 .status-badge {
