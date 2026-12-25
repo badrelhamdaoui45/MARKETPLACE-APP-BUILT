@@ -59,7 +59,7 @@ const FaceCropThumbnail = ({ src, box, alt, className, style }) => {
                 className={className}
                 style={{
                     position: 'absolute',
-                    width:  `${scale * 100}%`,
+                    width: `${scale * 100}%`,
                     height: 'auto',
                     left: '50%',
                     top: '50%',
@@ -104,6 +104,66 @@ const AlbumDetails = () => {
     const [selectedCluster, setSelectedCluster] = useState(null);
     const [visiblePhotosCount, setVisiblePhotosCount] = useState(12);
     const [selfieLabEnabled, setSelfieLabEnabled] = useState(false);
+    const [uploadingBanner, setUploadingBanner] = useState(false);
+
+    const handleBannerUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !album?.id) return;
+        setUploadingBanner(true);
+        try {
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const filePath = `banners/${album.id}/banner-${Date.now()}-${safeName}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('public-photos')
+                .upload(filePath, file, { contentType: file.type });
+
+            if (uploadError) throw uploadError;
+
+            const { data: { publicUrl } } = supabase.storage
+                .from('public-photos')
+                .getPublicUrl(filePath);
+
+            const { error: updateError } = await supabase
+                .from('albums')
+                .update({ hero_image_url: publicUrl })
+                .eq('id', album.id);
+
+            if (updateError) throw updateError;
+
+            setAlbum((prev) => ({ ...prev, hero_image_url: publicUrl }));
+            setToast({ message: 'Album banner image updated!', type: 'success' });
+        } catch (err) {
+            console.error('Banner upload error:', err);
+            if (err.message?.includes('hero_image_url')) {
+                setToast({ message: 'Run supabase/migration_album_hero_image.sql in SQL Editor first.', type: 'error' });
+            } else {
+                setToast({ message: `Failed to upload banner: ${err.message}`, type: 'error' });
+            }
+        } finally {
+            setUploadingBanner(false);
+            e.target.value = '';
+        }
+    };
+
+    const handleRemoveBanner = async () => {
+        if (!album?.id) return;
+        setUploadingBanner(true);
+        try {
+            const { error } = await supabase
+                .from('albums')
+                .update({ hero_image_url: null })
+                .eq('id', album.id);
+
+            if (error) throw error;
+            setAlbum((prev) => ({ ...prev, hero_image_url: null }));
+            setToast({ message: 'Custom banner removed.', type: 'success' });
+        } catch (err) {
+            setToast({ message: `Failed to remove banner: ${err.message}`, type: 'error' });
+        } finally {
+            setUploadingBanner(false);
+        }
+    };
 
     // Popup management state
     const [albumPopup, setAlbumPopup] = useState({
@@ -593,8 +653,8 @@ const AlbumDetails = () => {
                 // Process Gemini results
                 Object.entries(results).forEach(([personLabel, data]) => {
                     // CRITICAL: Use bib as the primary key if available to merge across batches
-                    const mergingKey = data.bib && data.bib !== 'Unknown' 
-                        ? `bib-${data.bib}` 
+                    const mergingKey = data.bib && data.bib !== 'Unknown'
+                        ? `bib-${data.bib}`
                         : `batch-${i}-${personLabel}`;
 
                     if (!allFaceMapping[mergingKey]) {
@@ -622,7 +682,7 @@ const AlbumDetails = () => {
             // 3. Persist results to DB
             for (const data of Object.values(allFaceMapping)) {
                 console.log(`[Grouping] Persisting cluster: ${data.label} with ${data.appearances.length} unique photos`);
-                
+
                 // Create Cluster
                 const { data: cluster, error: clusterError } = await supabase
                     .from('face_clusters')
@@ -753,7 +813,7 @@ const AlbumDetails = () => {
                                     <div className="modern-meta-grid">
                                         <div className="meta-stat-card">
                                             <div className="meta-icon-wrap pricing-icon">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
                                             </div>
                                             <div className="meta-box">
                                                 <label className="modern-label">PRICING</label>
@@ -765,7 +825,7 @@ const AlbumDetails = () => {
 
                                         <div className="meta-stat-card">
                                             <div className="meta-icon-wrap photos-icon">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
                                             </div>
                                             <div className="meta-box">
                                                 <label className="modern-label">PHOTOS</label>
@@ -775,7 +835,7 @@ const AlbumDetails = () => {
 
                                         <div className="meta-stat-card">
                                             <div className="meta-icon-wrap date-icon">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
                                             </div>
                                             <div className="meta-box">
                                                 <label className="modern-label">CREATED ON</label>
@@ -1015,8 +1075,8 @@ const AlbumDetails = () => {
                                 </div>
 
                                 <div className="gi-desc-block" style={{ paddingLeft: 0, paddingRight: 0, marginTop: '0.25rem', marginBottom: '0.75rem' }}>
-                                    <p className="album-description-modern" style={{ 
-                                        borderLeftColor: albumPopup.is_active ? '#10b981' : '#cbd5e1', 
+                                    <p className="album-description-modern" style={{
+                                        borderLeftColor: albumPopup.is_active ? '#10b981' : '#cbd5e1',
                                         fontStyle: 'normal',
                                         fontSize: '0.82rem',
                                         color: 'var(--text-secondary)'
@@ -1144,8 +1204,76 @@ const AlbumDetails = () => {
                         </div>
                     </div>
 
+                </div>
+            </header>
+
+            {/* Custom Album Hero Banner Section */}
+            <section className="upload-section-card" style={{ marginBottom: '1.5rem' }}>
+                <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                    <div>
+                        <h2>Album Top Banner Image</h2>
+                        <p>Upload a custom wide image displayed on top of the orange gradient on the public album page.</p>
                     </div>
-                </header>
+                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+                        <label
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.45rem',
+                                padding: '0.6rem 1.1rem',
+                                borderRadius: '6px',
+                                background: '#F5A623',
+                                color: '#fff',
+                                fontWeight: 700,
+                                fontSize: '0.85rem',
+                                cursor: uploadingBanner ? 'wait' : 'pointer',
+                                opacity: uploadingBanner ? 0.7 : 1,
+                            }}
+                        >
+                            <Upload size={16} />
+                            {uploadingBanner ? 'Uploading...' : (album.hero_image_url ? 'Change Banner' : 'Upload Banner')}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                hidden
+                                disabled={uploadingBanner}
+                                onChange={handleBannerUpload}
+                            />
+                        </label>
+                        {album.hero_image_url && (
+                            <Button
+                                variant="outline"
+                                onClick={handleRemoveBanner}
+                                disabled={uploadingBanner}
+                                style={{ color: '#ef4444', borderColor: '#fca5a5' }}
+                            >
+                                <Trash2 size={15} /> Remove
+                            </Button>
+                        )}
+                    </div>
+                </div>
+                {album.hero_image_url && (
+                    <div style={{
+                        position: 'relative',
+                        marginTop: '1rem',
+                        borderRadius: '10px',
+                        overflow: 'hidden',
+                        height: '150px',
+                        background: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)'
+                    }}>
+                        <img
+                            src={album.hero_image_url}
+                            alt="Album banner preview"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                        <div style={{
+                            position: 'absolute',
+                            inset: 0,
+                            background: 'linear-gradient(to top, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.15) 100%)'
+                        }} />
+                    </div>
+                )}
+            </section>
 
             {/* Upload Section */}
             <section className="upload-section-card">
@@ -1289,10 +1417,10 @@ const AlbumDetails = () => {
                                 <div key={cluster.id} className="cluster-card" onClick={() => setSelectedCluster(cluster)}>
                                     <div className="cluster-thumbnail">
                                         <div className="thumbnail-wrapper">
-                                            <FaceCropThumbnail 
-                                                src={cluster.thumbnail_url} 
+                                            <FaceCropThumbnail
+                                                src={cluster.thumbnail_url}
                                                 box={box}
-                                                alt={cluster.label} 
+                                                alt={cluster.label}
                                             />
                                         </div>
                                         <div className="photo-count-badge">

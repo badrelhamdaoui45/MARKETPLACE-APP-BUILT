@@ -124,7 +124,7 @@ const Navbar = () => {
                                 onClick={navigateToDashboard}
                             >
                                 <span className="user-icon"><User size={18} /></span>
-                                {profile?.role === 'admin' ? 'ADMIN CONSOLE' : isProvider(profile?.role) ? t('dashboard').toUpperCase() : t('nav_sales').toUpperCase()}
+                                {profile?.role === 'admin' ? 'ADMIN CONSOLE' : isProvider(profile?.role) ? t('dashboard').toUpperCase() : t('nav_my_purchases').toUpperCase()}
                             </Button>
 
                             {/* Profile Dropdown */}

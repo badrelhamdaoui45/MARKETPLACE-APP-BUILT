@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import { Search, X, FolderOpen, Camera, Image, User } from 'lucide-react';
 
 const Albums = () => {
+    const [searchParams] = useSearchParams();
+    const initialQuery = searchParams.get('q') || '';
     const [albums, setAlbums] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
+    const [searchTerm, setSearchTerm] = useState(initialQuery);
+
+    useEffect(() => {
+        const q = searchParams.get('q') || '';
+        setSearchTerm(q);
+    }, [searchParams]);
 
     useEffect(() => {
         fetchMarketplaceAlbums();
@@ -46,10 +53,10 @@ const Albums = () => {
 
                 <div className="header-content-inner">
                     <h1 className="albums-hero-title">
-                        Explore Our Collections
+                        Find your album
                     </h1>
                     <p className="albums-hero-subtitle">
-                        High-quality photo albums from pro photographers
+                        Search by event, photographer or sport to quickly access your photos.
                     </p>
                 </div>
 
@@ -283,59 +290,71 @@ const Albums = () => {
 
                 @media (max-width: 768px) {
                     .albums-header {
-                        padding: 4rem 1rem 6rem;
-                        border-radius: 0 0 24px 24px;
+                        padding: 1.75rem 1rem 2.75rem;
+                        margin-bottom: 1.75rem;
+                        border-radius: 0 0 20px 20px;
                     }
 
                     .albums-hero-title {
-                        font-size: 2rem;
+                        font-size: 1.25rem;
+                        margin-bottom: 0.25rem;
                     }
 
                     .albums-hero-subtitle {
-                        font-size: 1rem;
+                        font-size: 0.78rem;
+                        margin-bottom: 0;
                     }
 
                     .search-bar-container {
-                        bottom: -28px;
+                        bottom: -20px;
                         width: 92%;
                     }
 
                     .search-input-wrapper {
-                        height: 52px;
-                        padding: 0 1rem;
-                        border-radius: 12px;
+                        height: 44px;
+                        padding: 0 0.85rem;
+                        border-radius: 10px;
                     }
 
                     .search-input {
-                        font-size: 1rem;
+                        font-size: 0.85rem;
                     }
 
                     .search-icon {
-                        margin-right: 0.75rem;
+                        margin-right: 0.55rem;
                     }
                 }
 
                 @media (max-width: 480px) {
                     .albums-header {
-                        padding: 3.5rem 1rem 5.5rem;
+                        padding: 1.35rem 0.75rem 2.25rem;
+                        margin-bottom: 1.4rem;
+                    }
+
+                    .albums-hero-title {
+                        font-size: 1.15rem;
+                    }
+
+                    .albums-hero-subtitle {
+                        font-size: 0.72rem;
                     }
 
                     .search-bar-container {
-                        bottom: -24px;
-                        width: 90%;
+                        bottom: -18px;
+                        width: 92%;
                     }
 
                     .search-input-wrapper {
-                        height: 48px;
-                        padding: 0 0.85rem;
+                        height: 44px;
+                        padding: 0 0.8rem;
                     }
-                    
+
                     .search-icon {
                         margin-right: 0.5rem;
                     }
 
                     .albums-grid {
-                        margin-top: 3.5rem;
+                        margin-top: 2rem;
                     }
                 }
 
@@ -508,32 +527,44 @@ const Albums = () => {
 
                 @media (max-width: 768px) {
                     .albums-container {
-                        padding: 0 1rem;
-                    }
-                    .albums-header {
-                        padding: 3rem 0 5rem;
-                    }
-                    .search-bar-container {
-                        width: 95%;
-                        bottom: -30px;
-                    }
-                    .search-input-wrapper {
-                        height: 60px;
-                        padding: 0 1rem;
-                    }
-                    .search-icon {
-                        margin-right: 0.75rem;
+                        padding: 0 0.65rem;
                     }
                     .albums-grid {
-                        margin-top: 3.5rem;
-                        column-count: 1; /* Stack on mobile */
-                        column-gap: 0;
+                        margin-top: 2rem;
+                        column-count: 2;
+                        column-gap: 0.65rem;
+                    }
+                    .album-card {
+                        margin-bottom: 0.65rem;
+                    }
+                    .album-card-content {
+                        padding: 0.7rem 0.6rem;
+                    }
+                    .album-card-title {
+                        font-size: 0.85rem;
+                        margin-bottom: 0.55rem;
+                    }
+                    .album-card-photographer {
+                        gap: 0.4rem;
+                        padding-top: 0.55rem;
+                    }
+                    .photographer-logo-mini {
+                        width: 18px;
+                        height: 18px;
+                    }
+                    .photographer-name-text {
+                        font-size: 0.72rem;
+                    }
+                    .pre-inscription-badge, .free-album-badge {
+                        padding: 0.3rem;
+                        font-size: 0.62rem;
                     }
                 }
 
                 @media (max-width: 640px) {
                     .albums-grid {
-                        column-count: 1;
+                        column-count: 2;
+                        column-gap: 0.6rem;
                     }
                 }
             `}</style>

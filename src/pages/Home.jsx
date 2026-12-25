@@ -14,6 +14,17 @@ const Home = () => {
 
     const [currentSportIndex, setCurrentSportIndex] = useState(0);
     const [activeUserType, setActiveUserType] = useState('photographer');
+    const [albumSearch, setAlbumSearch] = useState('');
+
+    const handleAlbumSearchSubmit = (e) => {
+        e.preventDefault();
+        const query = albumSearch.trim();
+        if (query) {
+            navigate(`/albums?q=${encodeURIComponent(query)}`);
+        } else {
+            navigate('/albums');
+        }
+    };
 
     const userTypeData = {
         photographer: {
@@ -158,6 +169,43 @@ const Home = () => {
                         </div>
                     </div>
                 </div>
+
+                {/* Album Search Banner Section */}
+                <section className="home-album-search-banner">
+                    <div className="home-search-bg">
+                        <img src="/hero_trail_running.png" alt="" aria-hidden="true" />
+                        <div className="home-search-overlay"></div>
+                    </div>
+                    <div className="home-search-inner">
+                        <span className="home-search-eyebrow">SPORTS EVENT PHOTOS</span>
+                        <h2 className="home-search-title">
+                            Your race photos,<br />found in seconds.
+                        </h2>
+                        <p className="home-search-subtitle">
+                            Search for your event, then find yourself with your bib number or a selfie.
+                        </p>
+
+                        <form className="home-search-form" onSubmit={handleAlbumSearchSubmit}>
+                            <Search size={20} className="home-search-icon" />
+                            <input
+                                type="text"
+                                value={albumSearch}
+                                onChange={(e) => setAlbumSearch(e.target.value)}
+                                placeholder="Event or photographer"
+                                className="home-search-input"
+                                aria-label="Search event or photographer"
+                            />
+                            <button type="submit" className="home-search-btn">
+                                SEARCH
+                            </button>
+                        </form>
+
+                        <Link to="/register" className="home-search-pro-link">
+                            <span>Are you a photographer, an organiser or a club?</span>
+                            <ArrowRight size={16} />
+                        </Link>
+                    </div>
+                </section>
 
                 <div className="home-grid">
                     {/* Runner Section */}
@@ -1097,7 +1145,7 @@ const Home = () => {
                              height: 60px;
                         }
                     }
-                `}</style>
+            `}</style>
 
                 {/* Recent Albums Carousel */}
                 {!loading && recentAlbums.length > 0 && (
@@ -2029,6 +2077,177 @@ const Home = () => {
                     }
                     .blog-item-image {
                         height: 180px;
+                    }
+                }
+                /* Album Search Banner Section */
+                .home-album-search-banner {
+                    position: relative;
+                    border-radius: 16px;
+                    overflow: hidden;
+                    margin: 2rem 0 3rem;
+                    min-height: 360px;
+                    display: flex;
+                    align-items: center;
+                    padding: 3.5rem 2.5rem;
+                    box-shadow: 0 20px 40px -15px rgba(10, 22, 43, 0.35);
+                }
+
+                .home-search-bg {
+                    position: absolute;
+                    inset: 0;
+                    z-index: 0;
+                }
+
+                .home-search-bg img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    object-position: center 25%;
+                    filter: grayscale(35%) brightness(0.65);
+                }
+
+                .home-search-overlay {
+                    position: absolute;
+                    inset: 0;
+                    background: linear-gradient(
+                        180deg,
+                        rgba(15, 23, 42, 0.72) 0%,
+                        rgba(15, 23, 42, 0.84) 100%
+                    );
+                }
+
+                .home-search-inner {
+                    position: relative;
+                    z-index: 1;
+                    max-width: 680px;
+                    width: 100%;
+                    margin: 0 auto;
+                    text-align: left;
+                }
+
+                .home-search-eyebrow {
+                    display: inline-block;
+                    color: #F5A623;
+                    font-size: 0.78rem;
+                    font-weight: 800;
+                    letter-spacing: 0.08em;
+                    text-transform: uppercase;
+                    margin-bottom: 0.75rem;
+                }
+
+                .home-search-title {
+                    color: #ffffff;
+                    font-size: clamp(2rem, 5vw, 3rem);
+                    font-weight: 900;
+                    line-height: 1.08;
+                    letter-spacing: -0.02em;
+                    margin: 0 0 0.85rem;
+                }
+
+                .home-search-subtitle {
+                    color: rgba(255, 255, 255, 0.88);
+                    font-size: 1.05rem;
+                    line-height: 1.5;
+                    margin: 0 0 1.75rem;
+                    max-width: 520px;
+                }
+
+                .home-search-form {
+                    display: flex;
+                    align-items: center;
+                    background: #ffffff;
+                    border-radius: 10px;
+                    padding: 6px 6px 6px 14px;
+                    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+                    gap: 10px;
+                    margin-bottom: 1.35rem;
+                }
+
+                .home-search-icon {
+                    color: #94a3b8;
+                    flex-shrink: 0;
+                }
+
+                .home-search-input {
+                    flex: 1;
+                    min-width: 0;
+                    border: none;
+                    outline: none;
+                    background: transparent;
+                    font-size: 1rem;
+                    color: #0f172a;
+                    padding: 0.65rem 0;
+                }
+
+                .home-search-input::placeholder {
+                    color: #94a3b8;
+                }
+
+                .home-search-btn {
+                    background: #F5A623;
+                    color: #0A162B;
+                    border: none;
+                    border-radius: 8px;
+                    padding: 0.8rem 1.4rem;
+                    font-size: 0.85rem;
+                    font-weight: 800;
+                    letter-spacing: 0.04em;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    transition: background 0.2s, transform 0.15s;
+                }
+
+                .home-search-btn:hover {
+                    background: #e09612;
+                    transform: translateY(-1px);
+                }
+
+                .home-search-pro-link {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.45rem;
+                    color: rgba(255, 255, 255, 0.92);
+                    font-size: 0.9rem;
+                    font-weight: 600;
+                    text-decoration: none;
+                    transition: color 0.2s, gap 0.2s;
+                }
+
+                .home-search-pro-link:hover {
+                    color: #F5A623;
+                    gap: 0.65rem;
+                }
+
+                @media (max-width: 640px) {
+                    .home-album-search-banner {
+                        padding: 2.25rem 1.25rem;
+                        min-height: 300px;
+                        border-radius: 12px;
+                        margin: 1.25rem 0 2rem;
+                    }
+
+                    .home-search-subtitle {
+                        font-size: 0.92rem;
+                        margin-bottom: 1.25rem;
+                    }
+
+                    .home-search-form {
+                        padding: 5px 5px 5px 12px;
+                        gap: 8px;
+                    }
+
+                    .home-search-input {
+                        font-size: 0.9rem;
+                        padding: 0.5rem 0;
+                    }
+
+                    .home-search-btn {
+                        padding: 0.7rem 1rem;
+                        font-size: 0.78rem;
+                    }
+
+                    .home-search-pro-link {
+                        font-size: 0.82rem;
                     }
                 }
             `}</style>

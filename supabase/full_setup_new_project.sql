@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS public.albums (
     title TEXT NOT NULL,
     description TEXT,
     cover_image_url TEXT,
+    hero_image_url TEXT,
     price NUMERIC(10, 2) DEFAULT 0,
     is_free BOOLEAN DEFAULT FALSE,
     slug TEXT,
