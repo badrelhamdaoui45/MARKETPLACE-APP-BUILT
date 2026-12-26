@@ -33,9 +33,16 @@ const PublicAlbumView = () => {
     const [selfieCropUrl, setSelfieCropUrl] = useState(null);
     const [selfieMatchedIds, setSelfieMatchedIds] = useState(null); // null = inactive, Set<photoId> = active
     const [selfieDescriptorsAvailable, setSelfieDescriptorsAvailable] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const PHOTOS_PER_PAGE = 20;
     const selfieUploadRef = useRef(null);
     const selfieCameraRef = useRef(null);
     const bibInputRef = useRef(null);
+    const photosSectionRef = useRef(null);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [bibSearch, selectedFaceCluster, selfieMatchedIds, photographerName, albumTitle]);
 
     // Cart Interaction
     const { addToCart, removeFromCart, isInCart, cartItems, updateCartPackage } = useCart();
@@ -352,6 +359,17 @@ const PublicAlbumView = () => {
         return matchesFace && matchesSelfie && matchesBib;
     });
 
+    const totalPages = Math.max(1, Math.ceil(filteredPhotos.length / PHOTOS_PER_PAGE));
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+    const startIndex = (safeCurrentPage - 1) * PHOTOS_PER_PAGE;
+    const paginatedPhotos = filteredPhotos.slice(startIndex, startIndex + PHOTOS_PER_PAGE);
+
+    const goToPage = (pageNum) => {
+        const clamped = Math.max(1, Math.min(totalPages, pageNum));
+        setCurrentPage(clamped);
+        photosSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
     return (
         <div className="album-view-container">
             {album.pre_inscription_enabled ? (
@@ -516,7 +534,7 @@ const PublicAlbumView = () => {
 
                     <div className="album-content-layout">
                         {/* Left/Top: Album Home OR Photos Grid OR Detected Faces OR Pricing Details */}
-                        <div className="photos-section">
+                        <div className="photos-section" ref={photosSectionRef}>
 
                             {activeAlbumTab === 'home' ? (
                                 <div className="album-home-panel">
@@ -817,7 +835,7 @@ const PublicAlbumView = () => {
                                     )}
 
                                     <div className="photos-grid">
-                                        {filteredPhotos.map(photo => {
+                                        {paginatedPhotos.map(photo => {
                                             const selected = isInCart(photo.id);
                                             return (
                                                 <div key={photo.id} className="photo-card-wrapper">
@@ -869,6 +887,37 @@ const PublicAlbumView = () => {
                                             );
                                         })}
                                     </div>
+
+                                    {totalPages > 1 && (
+                                        <div className="album-pagination">
+                                            <button
+                                                type="button"
+                                                className="pagination-btn"
+                                                onClick={() => goToPage(safeCurrentPage - 1)}
+                                                disabled={safeCurrentPage === 1}
+                                            >
+                                                <ChevronLeft size={16} />
+                                                <span>Previous</span>
+                                            </button>
+
+                                            <span className="pagination-info">
+                                                Page <strong>{safeCurrentPage}</strong> of <strong>{totalPages}</strong>
+                                                <small>
+                                                    ({startIndex + 1}–{Math.min(startIndex + PHOTOS_PER_PAGE, filteredPhotos.length)} of {filteredPhotos.length})
+                                                </small>
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                className="pagination-btn primary"
+                                                onClick={() => goToPage(safeCurrentPage + 1)}
+                                                disabled={safeCurrentPage === totalPages}
+                                            >
+                                                <span>Next</span>
+                                                <ChevronRight size={16} />
+                                            </button>
+                                        </div>
+                                    )}
                                 </>
                             )}
                         </div>
@@ -1503,6 +1552,83 @@ const PublicAlbumView = () => {
                     display: grid;
                     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
                     gap: var(--spacing-xl);
+                }
+
+                .album-pagination {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 1rem;
+                    margin-top: 2rem;
+                    padding: 1rem 1.25rem;
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 6px;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+                }
+
+                .pagination-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.4rem;
+                    padding: 0.6rem 1.15rem;
+                    border-radius: 4px;
+                    border: 1.5px solid #cbd5e1;
+                    background: #ffffff;
+                    color: #0f172a;
+                    font-size: 0.82rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.03em;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                }
+
+                .pagination-btn.primary {
+                    background: var(--secondary-cyan);
+                    border-color: var(--secondary-cyan);
+                    color: #ffffff;
+                }
+
+                .pagination-btn.primary:hover:not(:disabled) {
+                    background: var(--secondary-cyan-dark);
+                    border-color: var(--secondary-cyan-dark);
+                }
+
+                .pagination-btn:hover:not(:disabled) {
+                    border-color: var(--secondary-cyan);
+                }
+
+                .pagination-btn:disabled {
+                    opacity: 0.45;
+                    cursor: not-allowed;
+                }
+
+                .pagination-info {
+                    font-size: 0.88rem;
+                    color: #334155;
+                    text-align: center;
+                }
+
+                .pagination-info small {
+                    display: block;
+                    font-size: 0.72rem;
+                    color: #64748b;
+                    margin-top: 2px;
+                }
+
+                @media (max-width: 640px) {
+                    .album-pagination {
+                        padding: 0.75rem;
+                        gap: 0.5rem;
+                    }
+                    .pagination-btn {
+                        padding: 0.5rem 0.75rem;
+                        font-size: 0.74rem;
+                    }
+                    .pagination-info {
+                        font-size: 0.78rem;
+                    }
                 }
 
                 .photo-card-wrapper {
