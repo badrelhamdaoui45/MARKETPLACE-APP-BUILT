@@ -1,15 +1,99 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import Button from '../components/ui/Button';
-import { ArrowLeft, ArrowRight, Camera, Images, Phone, Globe } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Images, Phone, Globe, Pencil, Loader2 } from 'lucide-react';
 
 const PhotographerProfile = () => {
     const { name } = useParams();
+    const { user, profile: authProfile, refreshProfile } = useAuth();
     const [photographer, setPhotographer] = useState(null);
     const [albums, setAlbums] = useState([]);
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState({ albumCount: 0, photoCount: 0 });
+    const [uploadingAvatar, setUploadingAvatar] = useState(false);
+    const [uploadingBanner, setUploadingBanner] = useState(false);
+    const avatarInputRef = useRef(null);
+    const bannerInputRef = useRef(null);
+
+    const canEdit = Boolean(
+        user &&
+        photographer &&
+        (user.id === photographer.id || authProfile?.role === 'admin')
+    );
+
+    const handleAvatarUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !photographer?.id) return;
+        setUploadingAvatar(true);
+        try {
+            const fileExt = file.name.split('.').pop();
+            const filePath = `logos/${photographer.id}/logo_${Date.now()}.${fileExt}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('public-photos')
+                .upload(filePath, file, { contentType: file.type });
+            if (uploadError) throw uploadError;
+
+            const { data: { publicUrl } } = supabase.storage
+                .from('public-photos')
+                .getPublicUrl(filePath);
+
+            const { error: updateError } = await supabase
+                .from('profiles')
+                .update({ logo_url: publicUrl })
+                .eq('id', photographer.id);
+            if (updateError) throw updateError;
+
+            setPhotographer((prev) => ({ ...prev, logo_url: publicUrl }));
+            if (user?.id === photographer.id && refreshProfile) refreshProfile();
+        } catch (err) {
+            console.error('Avatar upload error:', err);
+            alert('Failed to update profile icon: ' + err.message);
+        } finally {
+            setUploadingAvatar(false);
+            e.target.value = '';
+        }
+    };
+
+    const handleBannerUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !photographer?.id) return;
+        setUploadingBanner(true);
+        try {
+            const fileExt = file.name.split('.').pop();
+            const filePath = `profile-banners/${photographer.id}/banner_${Date.now()}.${fileExt}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('public-photos')
+                .upload(filePath, file, { contentType: file.type });
+            if (uploadError) throw uploadError;
+
+            const { data: { publicUrl } } = supabase.storage
+                .from('public-photos')
+                .getPublicUrl(filePath);
+
+            const { error: updateError } = await supabase
+                .from('profiles')
+                .update({ banner_url: publicUrl })
+                .eq('id', photographer.id);
+            if (updateError) throw updateError;
+
+            setPhotographer((prev) => ({ ...prev, banner_url: publicUrl }));
+            if (user?.id === photographer.id && refreshProfile) refreshProfile();
+        } catch (err) {
+            console.error('Banner upload error:', err);
+            if (err.message?.includes('banner_url')) {
+                alert('Please run supabase/migration_profile_banner.sql in Supabase SQL Editor first.');
+            } else {
+                alert('Failed to update background banner: ' + err.message);
+            }
+        } finally {
+            setUploadingBanner(false);
+            e.target.value = '';
+        }
+    };
 
     useEffect(() => {
         fetchPhotographerData();
@@ -135,13 +219,71 @@ const PhotographerProfile = () => {
         <div className="profile-container">
             {/* Photographer Header */}
             <div className="profile-header-card">
-                <div className="header-bg-gradient"></div>
+                <div
+                    className="header-bg-gradient"
+                    style={
+                        photographer.banner_url
+                            ? {
+                                backgroundImage: `linear-gradient(to top, rgba(10, 22, 43, 0.55) 0%, rgba(10, 22, 43, 0.15) 100%), url(${photographer.banner_url})`,
+                                backgroundSize: 'cover',
+                                backgroundPosition: 'center',
+                                opacity: 1,
+                            }
+                            : undefined
+                    }
+                >
+                    {canEdit && (
+                        <>
+                            <button
+                                type="button"
+                                className="edit-banner-btn"
+                                onClick={() => bannerInputRef.current?.click()}
+                                disabled={uploadingBanner}
+                                title="Edit background banner"
+                            >
+                                {uploadingBanner ? <Loader2 size={14} className="profile-spin" /> : <Camera size={14} />}
+                                <span>{uploadingBanner ? 'Uploading...' : 'Edit Banner'}</span>
+                            </button>
+                            <input
+                                ref={bannerInputRef}
+                                type="file"
+                                accept="image/*"
+                                hidden
+                                onChange={handleBannerUpload}
+                            />
+                        </>
+                    )}
+                </div>
+
                 <div className="header-content">
-                    <div className="photographer-avatar-large">
-                        {photographer.logo_url ? (
-                            <img src={photographer.logo_url} alt={photographer.full_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                            photographer.full_name?.charAt(0).toUpperCase() || 'P'
+                    <div className="photographer-avatar-wrap">
+                        <div className="photographer-avatar-large">
+                            {photographer.logo_url ? (
+                                <img src={photographer.logo_url} alt={photographer.full_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                                photographer.full_name?.charAt(0).toUpperCase() || 'P'
+                            )}
+                        </div>
+                        {canEdit && (
+                            <>
+                                <button
+                                    type="button"
+                                    className="edit-avatar-btn"
+                                    onClick={() => avatarInputRef.current?.click()}
+                                    disabled={uploadingAvatar}
+                                    title="Edit profile icon"
+                                    aria-label="Edit profile icon"
+                                >
+                                    {uploadingAvatar ? <Loader2 size={14} className="profile-spin" /> : <Pencil size={14} />}
+                                </button>
+                                <input
+                                    ref={avatarInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    hidden
+                                    onChange={handleAvatarUpload}
+                                />
+                            </>
                         )}
                     </div>
                     <div className="photographer-main-info">
@@ -273,83 +415,151 @@ const PhotographerProfile = () => {
                 .profile-header-card {
                     position: relative;
                     background: var(--bg-primary);
-                    border-radius: var(--radius-2xl);
+                    border-radius: 14px;
                     overflow: hidden;
                     border: 1px solid var(--border-light);
-                    margin-bottom: var(--spacing-2xl);
+                    margin-bottom: 1.75rem;
                     box-shadow: var(--shadow-md);
                     width: 100%;
-                    min-height: 450px; /* Ensure a minimum presence even with short content */
                 }
 
                 .header-bg-gradient {
-                    height: 200px;
+                    position: relative;
+                    height: 135px;
                     background: linear-gradient(135deg, var(--primary-blue) 0%, var(--secondary-cyan) 100%);
-                    opacity: 0.9;
+                    opacity: 0.95;
+                }
+
+                .edit-banner-btn {
+                    position: absolute;
+                    top: 12px;
+                    right: 14px;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    background: rgba(10, 22, 43, 0.72);
+                    color: #ffffff;
+                    border: 1px solid rgba(255, 255, 255, 0.25);
+                    border-radius: 6px;
+                    padding: 6px 11px;
+                    font-size: 0.74rem;
+                    font-weight: 700;
+                    cursor: pointer;
+                    backdrop-filter: blur(6px);
+                    transition: background 0.2s, transform 0.15s;
+                    z-index: 6;
+                }
+
+                .edit-banner-btn:hover:not(:disabled) {
+                    background: rgba(10, 22, 43, 0.92);
+                    transform: translateY(-1px);
+                }
+
+                .edit-banner-btn:disabled {
+                    opacity: 0.7;
+                    cursor: wait;
                 }
 
                 .header-content {
-                    padding: 0 var(--spacing-xl) var(--spacing-2xl);
+                    padding: 0 1.5rem 1.25rem;
                     display: flex;
                     flex-direction: column;
-                    align-items: center; /* Avatar and stats stay centered within their own flow */
-                    margin-top: -70px;
+                    align-items: center;
+                    margin-top: -50px;
                     text-align: center;
                     width: 100%;
                 }
 
+                .photographer-avatar-wrap {
+                    position: relative;
+                    width: 96px;
+                    height: 96px;
+                    margin-bottom: 0.65rem;
+                    z-index: 5;
+                }
+
                 .photographer-avatar-large {
-                    width: 140px;
-                    height: 140px;
+                    width: 96px;
+                    height: 96px;
                     border-radius: 50%;
                     background: var(--bg-primary);
-                    border: 4px solid var(--bg-primary);
-                    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+                    border: 3px solid var(--bg-primary);
+                    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 4rem;
+                    font-size: 2.5rem;
                     font-weight: 800;
                     color: var(--primary-blue);
-                    margin-bottom: var(--spacing-lg);
-                    z-index: 5;
                     position: relative;
                     overflow: hidden;
                 }
 
+                .edit-avatar-btn {
+                    position: absolute;
+                    bottom: 0;
+                    right: 0;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 50%;
+                    border: 2px solid #ffffff;
+                    background: #F5A623;
+                    color: #ffffff;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+                    transition: transform 0.15s, background 0.2s;
+                }
+
+                .edit-avatar-btn:hover:not(:disabled) {
+                    background: #d98c10;
+                    transform: scale(1.08);
+                }
+
+                .profile-spin {
+                    animation: profileSpin 0.9s linear infinite;
+                }
+
+                @keyframes profileSpin {
+                    from { transform: rotate(0deg); }
+                    to { transform: rotate(360deg); }
+                }
+
                 .photographer-main-info {
-                    margin-bottom: var(--spacing-xl);
+                    margin-bottom: 0.85rem;
                     width: 100%;
-                    max-width: 800px;
+                    max-width: 720px;
                 }
 
                 .photographer-name {
-                    font-size: clamp(2rem, 6vw, 3rem); /* Slightly larger for premium feel */
+                    font-size: clamp(1.45rem, 3.5vw, 2rem);
                     font-weight: 800;
                     color: var(--text-primary);
-                    margin-bottom: var(--spacing-xs);
+                    margin-bottom: 0.15rem;
                     width: 100%;
                 }
 
                 .photographer-email {
                     color: var(--text-secondary);
-                    font-size: var(--font-size-md);
-                    margin-bottom: var(--spacing-md);
+                    font-size: 0.88rem;
+                    margin-bottom: 0.5rem;
                 }
 
                 .photographer-bio {
-                    max-width: 600px;
-                    margin: 0 auto var(--spacing-lg);
+                    max-width: 560px;
+                    margin: 0 auto 0.65rem;
                     color: var(--text-secondary);
-                    line-height: 1.6;
-                    font-size: 0.95rem;
+                    line-height: 1.5;
+                    font-size: 0.88rem;
                 }
 
                 .photographer-social-links {
                     display: flex;
-                    gap: var(--spacing-md);
+                    gap: 0.5rem;
                     justify-content: center;
-                    margin-bottom: var(--spacing-xl);
+                    margin-bottom: 0.65rem;
                     flex-wrap: wrap;
                 }
 
@@ -397,9 +607,9 @@ const PhotographerProfile = () => {
                     display: inline-flex;
                     align-items: center;
                     background: var(--bg-secondary);
-                    padding: var(--spacing-md) var(--spacing-2xl);
-                    border-radius: var(--radius-xl);
-                    gap: var(--spacing-2xl);
+                    padding: 0.55rem 1.5rem;
+                    border-radius: 10px;
+                    gap: 1.5rem;
                 }
 
                 .stat-item {

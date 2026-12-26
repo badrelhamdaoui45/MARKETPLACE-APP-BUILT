@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     country TEXT,
     provider_type TEXT,
     logo_url TEXT,
+    banner_url TEXT,
     whatsapp TEXT,
     website TEXT,
     bio TEXT,
