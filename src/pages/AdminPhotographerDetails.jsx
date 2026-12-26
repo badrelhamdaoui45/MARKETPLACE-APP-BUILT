@@ -5,7 +5,7 @@ import Button from '../components/ui/Button';
 import {
     User, Mail, Phone, Calendar, MapPin, ArrowLeft,
     DollarSign, TrendingUp, Image as ImageIcon, CheckCircle, XCircle,
-    ExternalLink, Trash2, Globe
+    ExternalLink, Trash2, Globe, CreditCard, Landmark, Gift, Save, RotateCcw
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 
@@ -20,6 +20,9 @@ const AdminPhotographerDetails = () => {
     const [allPhotos, setAllPhotos] = useState([]);
     const [plans, setPlans] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [customLimit, setCustomLimit] = useState('');
+    const [customCommission, setCustomCommission] = useState('');
+    const [savingOverride, setSavingOverride] = useState(false);
 
     useEffect(() => {
         fetchPhotographerData();
@@ -84,6 +87,16 @@ const AdminPhotographerDetails = () => {
             }
 
             setPhotographer(flattenedProfile);
+            setCustomLimit(
+                flattenedProfile.custom_upload_limit !== null && flattenedProfile.custom_upload_limit !== undefined
+                    ? String(flattenedProfile.custom_upload_limit)
+                    : ''
+            );
+            setCustomCommission(
+                flattenedProfile.custom_commission_percent !== null && flattenedProfile.custom_commission_percent !== undefined
+                    ? String(flattenedProfile.custom_commission_percent)
+                    : ''
+            );
             setAlbums(userAlbums);
             setTransactions(userTxs);
             // Store photos to calculate stats later
@@ -114,10 +127,68 @@ const AdminPhotographerDetails = () => {
         return { ...album, revenue: albumRevenue, salesCount: albumTxs.length, photo_count: albumPhotoCount };
     });
 
-    // Find active plan details
+    const handleSaveCustomOverride = async () => {
+        setSavingOverride(true);
+        try {
+            const payload = {
+                custom_upload_limit: customLimit.trim() === '' ? null : parseInt(customLimit, 10),
+                custom_commission_percent: customCommission.trim() === '' ? null : parseFloat(customCommission),
+            };
+            const { error } = await supabase
+                .from('profiles')
+                .update(payload)
+                .eq('id', photographer.id);
+            if (error) throw error;
+            await fetchPhotographerData();
+            alert('Custom plan override saved!');
+        } catch (err) {
+            if (err.message?.includes('custom_upload_limit') || err.message?.includes('custom_commission_percent')) {
+                alert('Please run supabase/migration_admin_plan_override.sql in Supabase SQL Editor first.');
+            } else {
+                alert('Failed to save override: ' + err.message);
+            }
+        } finally {
+            setSavingOverride(false);
+        }
+    };
+
+    const handleResetCustomOverride = async () => {
+        setCustomLimit('');
+        setCustomCommission('');
+        setSavingOverride(true);
+        try {
+            const { error } = await supabase
+                .from('profiles')
+                .update({ custom_upload_limit: null, custom_commission_percent: null })
+                .eq('id', photographer.id);
+            if (error) throw error;
+            await fetchPhotographerData();
+        } catch (err) {
+            alert('Failed to reset override: ' + err.message);
+        } finally {
+            setSavingOverride(false);
+        }
+    };
+
+    // Find active plan details (custom override takes priority)
     const activePlan = plans.find(pl => pl.id === photographer.plan_id);
-    const uploadLimit = activePlan ? activePlan.upload_limit : 100;
-    const percentUsed = (totalPhotos / uploadLimit) * 100;
+    const hasCustomLimit = photographer.custom_upload_limit !== null && photographer.custom_upload_limit !== undefined;
+    const hasCustomCommission = photographer.custom_commission_percent !== null && photographer.custom_commission_percent !== undefined;
+    const uploadLimit = hasCustomLimit ? Number(photographer.custom_upload_limit) : (activePlan ? activePlan.upload_limit : 100);
+    const effectiveCommission = hasCustomCommission ? Number(photographer.custom_commission_percent) : (activePlan ? activePlan.commission_percent : 15);
+    const percentUsed = uploadLimit > 0 ? (totalPhotos / uploadLimit) * 100 : 0;
+
+    // Sales Breakdown by Payment Method
+    const stripeTxs = transactions.filter(t => (t.payment_method || 'stripe') === 'stripe');
+    const bankTxs = transactions.filter(t => t.payment_method === 'bank_transfer');
+    const freeTxs = transactions.filter(t => t.payment_method === 'free');
+    const stripeRevenue = stripeTxs.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    const bankRevenue = bankTxs.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    const paidTxs = transactions.filter(t => t.status === 'paid');
+    const pendingTxs = transactions.filter(t => t.status === 'manual_pending');
+    const bankAccountsList = Array.isArray(photographer.bank_accounts) ? photographer.bank_accounts : [];
+    const stripeCardEnabled = photographer.stripe_enabled !== false;
+    const bankTransferEnabled = Boolean(photographer.bank_transfer_enabled);
 
     return (
         <div className="admin-container">
@@ -188,11 +259,16 @@ const AdminPhotographerDetails = () => {
                             {activePlan ? activePlan.name : 'Free'}
                         </div>
                         <div style={{ fontSize: '0.95rem', color: '#64748b' }}>
-                            {activePlan ? `$${activePlan.price}/month` : '$0/month'} • {activePlan ? `${activePlan.commission_percent}% commission` : '15% commission'}
+                            {activePlan ? `$${activePlan.price}/month` : '$0/month'} • {effectiveCommission}% commission
+                            {(hasCustomLimit || hasCustomCommission) && (
+                                <span style={{ marginLeft: '0.5rem', background: '#fef3c7', color: '#92400e', padding: '2px 8px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700 }}>
+                                    BOOSTED
+                                </span>
+                            )}
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '0.5rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '0.9rem', color: '#475569', fontWeight: 600 }}>Change Tier:</span>
                         <select
                             value={photographer.plan_id || ''}
@@ -226,6 +302,64 @@ const AdminPhotographerDetails = () => {
                                 </option>
                             ))}
                         </select>
+                    </div>
+
+                    {/* Manual Custom Boost / Override */}
+                    <div style={{ marginTop: '0.75rem', padding: '0.9rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', marginBottom: '0.6rem' }}>
+                            Manual Plan Boost / Custom Override
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '0.65rem' }}>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', fontWeight: 600, marginBottom: '3px' }}>
+                                    Custom Upload Limit
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    placeholder={String(activePlan ? activePlan.upload_limit : 100)}
+                                    value={customLimit}
+                                    onChange={(e) => setCustomLimit(e.target.value)}
+                                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', fontWeight: 600, marginBottom: '3px' }}>
+                                    Custom Commission %
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.5"
+                                    placeholder={String(activePlan ? activePlan.commission_percent : 15)}
+                                    value={customCommission}
+                                    onChange={(e) => setCustomCommission(e.target.value)}
+                                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
+                                />
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <Button
+                                size="sm"
+                                onClick={handleSaveCustomOverride}
+                                disabled={savingOverride}
+                                style={{ background: '#F5A623', borderColor: '#F5A623', color: '#fff', gap: '4px' }}
+                            >
+                                <Save size={14} /> {savingOverride ? 'Saving...' : 'Save Boost'}
+                            </Button>
+                            {(hasCustomLimit || hasCustomCommission) && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleResetCustomOverride}
+                                    disabled={savingOverride}
+                                    style={{ gap: '4px' }}
+                                >
+                                    <RotateCcw size={14} /> Reset to Plan
+                                </Button>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -292,6 +426,86 @@ const AdminPhotographerDetails = () => {
                     <div className="stat-info">
                         <span className="stat-label">Total Photos</span>
                         <h2 className="stat-value">{totalPhotos.toLocaleString()}</h2>
+                    </div>
+                </div>
+            </div>
+
+            {/* Payment Methods Accepted & Sales by Payment */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginTop: '2rem' }}>
+                {/* Accepted Payment Methods */}
+                <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.04)' }}>
+                    <h3 style={{ margin: '0 0 1rem', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Payment Methods Accepted</h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                <CreditCard size={18} color="#635bff" />
+                                <div>
+                                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>Stripe Card</div>
+                                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                        {photographer.stripe_account_id ? 'Account Connected' : 'Not Connected'}
+                                    </div>
+                                </div>
+                            </div>
+                            <span style={{
+                                padding: '3px 10px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700,
+                                background: stripeCardEnabled ? '#dcfce7' : '#fee2e2',
+                                color: stripeCardEnabled ? '#15803d' : '#b91c1c'
+                            }}>
+                                {stripeCardEnabled ? 'ACTIVE' : 'DISABLED'}
+                            </span>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                    <Landmark size={18} color="#d97706" />
+                                    <div>
+                                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>Bank Transfer (Manual)</div>
+                                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                            {bankAccountsList.length > 0
+                                                ? `${bankAccountsList.length} bank(s): ${bankAccountsList.map(b => b.bank_name || 'Bank').join(', ')}`
+                                                : (photographer.bank_name || 'No bank details configured')}
+                                        </div>
+                                    </div>
+                                </div>
+                                <span style={{
+                                    padding: '3px 10px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700,
+                                    background: bankTransferEnabled ? '#dcfce7' : '#fee2e2',
+                                    color: bankTransferEnabled ? '#15803d' : '#b91c1c'
+                                }}>
+                                    {bankTransferEnabled ? 'ACTIVE' : 'DISABLED'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Sales Breakdown by Payment Method */}
+                <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.04)' }}>
+                    <h3 style={{ margin: '0 0 1rem', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Sales by Payment Method</h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.7rem 0.9rem', background: '#f5f3ff', borderRadius: '10px' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.88rem', color: '#4c1d95' }}>
+                                <CreditCard size={16} /> Stripe Card ({stripeTxs.length})
+                            </span>
+                            <strong style={{ color: '#4c1d95' }}>${stripeRevenue.toFixed(2)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.7rem 0.9rem', background: '#fffbeb', borderRadius: '10px' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.88rem', color: '#92400e' }}>
+                                <Landmark size={16} /> Bank Transfer ({bankTxs.length})
+                            </span>
+                            <strong style={{ color: '#92400e' }}>${bankRevenue.toFixed(2)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.7rem 0.9rem', background: '#ecfdf5', borderRadius: '10px' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.88rem', color: '#065f46' }}>
+                                <Gift size={16} /> Free Claims ({freeTxs.length})
+                            </span>
+                            <strong style={{ color: '#065f46' }}>$0.00</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#64748b', paddingTop: '0.35rem', borderTop: '1px solid #e2e8f0' }}>
+                            <span>Paid orders: <strong>{paidTxs.length}</strong></span>
+                            <span>Pending approval: <strong>{pendingTxs.length}</strong></span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -377,6 +591,56 @@ const AdminPhotographerDetails = () => {
                                                 <ExternalLink size={14} /> <span style={{ fontWeight: 500 }}>View</span>
                                             </a>
                                         </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {/* Sales Transactions Table */}
+            <div className="table-section" style={{ marginTop: '2.5rem' }}>
+                <h2 className="table-title">Sales &amp; Transactions ({transactions.length})</h2>
+                <div className="table-wrapper">
+                    <table className="admin-table sticky-header">
+                        <thead>
+                            <tr>
+                                <th>ORDER #</th>
+                                <th>BUYER</th>
+                                <th>PAYMENT METHOD</th>
+                                <th>STATUS</th>
+                                <th>AMOUNT</th>
+                                <th>FEE</th>
+                                <th>DATE</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {transactions.length === 0 ? (
+                                <tr><td colSpan="7" className="empty-results">No sales recorded yet.</td></tr>
+                            ) : (
+                                transactions.map(tx => (
+                                    <tr key={tx.id}>
+                                        <td style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.82rem' }}>
+                                            {tx.order_number || tx.id.slice(0, 8)}
+                                        </td>
+                                        <td>{tx.buyer_email || 'Guest'}</td>
+                                        <td style={{ textTransform: 'capitalize', fontWeight: 600 }}>
+                                            {(tx.payment_method || 'stripe').replace('_', ' ')}
+                                        </td>
+                                        <td>
+                                            <span className={`status-chip ${tx.status === 'paid' ? 'published' : 'draft'}`}>
+                                                <span className={`status-dot ${tx.status === 'paid' ? 'published' : 'draft'}`}></span>
+                                                {tx.status}
+                                            </span>
+                                        </td>
+                                        <td style={{ fontWeight: 700 }}>
+                                            {Number(tx.amount || 0).toFixed(2)} {tx.currency || 'USD'}
+                                        </td>
+                                        <td style={{ color: '#64748b' }}>
+                                            {Number(tx.commission_amount || 0).toFixed(2)} {tx.currency || 'USD'}
+                                        </td>
+                                        <td>{format(parseISO(tx.created_at), 'MMM dd, yyyy')}</td>
                                     </tr>
                                 ))
                             )}
