@@ -367,7 +367,7 @@ const PublicAlbumView = () => {
     const goToPage = (pageNum) => {
         const clamped = Math.max(1, Math.min(totalPages, pageNum));
         setCurrentPage(clamped);
-        photosSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     };
 
     return (
