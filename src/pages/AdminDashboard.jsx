@@ -18,6 +18,7 @@ import Modal from '../components/ui/Modal';
 import AdminSmartDetector from '../components/admin/AdminSmartDetector';
 import AdminBuyersDirectory from '../components/admin/AdminBuyersDirectory';
 import AdminSelfieSearch from '../components/admin/AdminSelfieSearch';
+import AdminYouCanPayTest from '../components/admin/AdminYouCanPayTest';
 
 const AdminDashboard = () => {
     const [photographers, setPhotographers] = useState([]);
@@ -98,6 +99,11 @@ const AdminDashboard = () => {
         fetchResendSettings();
         fetchGeminiSettings();
         fetchSelfieLabSetting();
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('youcan_test')) {
+            setActiveTab('settings');
+        }
     }, []);
 
     const fetchSelfieLabSetting = async () => {
@@ -1029,7 +1035,7 @@ const AdminDashboard = () => {
                                     // Custom border color based on price to make it look extremely premium
                                     let borderTopStyle = '4px solid #cbd5e1';
                                     let badgeColor = { background: '#f1f5f9', color: '#64748b' };
-                                    
+
                                     if (p.price === 0) {
                                         borderTopStyle = '4px solid #cbd5e1';
                                         badgeColor = { background: '#f1f5f9', color: '#64748b' };
@@ -1051,7 +1057,7 @@ const AdminDashboard = () => {
                                             </div>
                                             <div className="p-card-body" style={{ flex: 1 }}>
                                                 <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>{p.name}</h3>
-                                                
+
                                                 <div style={{ display: 'flex', alignItems: 'baseline', margin: '0.5rem 0 1.25rem' }}>
                                                     <span style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--primary-blue)' }}>${p.price}</span>
                                                     <span style={{ fontSize: '0.875rem', color: '#64748b', marginLeft: '4px' }}>/ month</span>
@@ -1562,6 +1568,9 @@ const AdminDashboard = () => {
                                 </div>
                             </div>
 
+                            {/* YouCan Pay Admin Test Section */}
+                            <AdminYouCanPayTest />
+
                             {/* Resend.com Integration Card */}
                             <div className="integration-card">
                                 <div className="integration-header">
@@ -1780,7 +1789,7 @@ const AdminDashboard = () => {
                                                         <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>Bib Detection Prompt</span>
                                                     </div>
                                                     <pre style={{ margin: 0, fontSize: '0.75rem', whiteSpace: 'pre-wrap', color: '#1e293b', background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #f1f5f9', maxHeight: '150px', overflowY: 'auto' }}>
-{`Identify all athlete bib numbers (race numbers) visible in these images. 
+                                                        {`Identify all athlete bib numbers (race numbers) visible in these images. 
 Follow these strict rules:
 1. Return a JSON object where keys are the 0-indexed position of the image in the provided list.
 2. For each key, the value should be an array of strings (the bib numbers found).
@@ -1796,7 +1805,7 @@ Follow these strict rules:
                                                         <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>Face Grouping Prompt</span>
                                                     </div>
                                                     <pre style={{ margin: 0, fontSize: '0.75rem', whiteSpace: 'pre-wrap', color: '#1e293b', background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #f1f5f9', maxHeight: '150px', overflowY: 'auto' }}>
-{`Analyze these images to find and group faces of the same person.
+                                                        {`Analyze these images to find and group faces of the same person.
 YOUR PRIMARY GOAL IS TO GROUP FACES OF THE SAME INDIVIDUAL ACROSS MULTIPLE IMAGES.
 
 1. Detect all faces in all provided images.
@@ -1942,18 +1951,24 @@ YOUR PRIMARY GOAL IS TO GROUP FACES OF THE SAME INDIVIDUAL ACROSS MULTIPLE IMAGE
 
                 .admin-tabs {
                     display: flex;
-                    gap: 0.5rem;
+                    flex-wrap: wrap;
+                    gap: 0.25rem;
                     margin-bottom: 2rem;
                     border-bottom: 2px solid #f1f5f9;
                     padding-bottom: 0;
+                    overflow: visible;
                 }
 
                 .admin-tab {
-                    padding: 0.75rem 1.5rem;
+                    padding: 0.7rem 1rem;
                     background: none;
                     border: none;
-                    font-size: 0.9375rem;
-                    font-weight: 600;
+                    font-family: 'Montserrat', sans-serif;
+                    font-size: 0.78rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.03em;
+                    white-space: nowrap;
                     color: #64748b;
                     cursor: pointer;
                     border-bottom: 2px solid transparent;

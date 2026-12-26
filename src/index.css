@@ -101,6 +101,19 @@ body {
 }
 
 /* Typography */
+button,
+.btn,
+nav a,
+[role="tab"] {
+  font-family: var(--font-family-heading);
+}
+
+input,
+select,
+textarea {
+  font-family: var(--font-family);
+}
+
 h1,
 h2,
 h3,
