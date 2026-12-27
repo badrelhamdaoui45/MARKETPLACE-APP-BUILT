@@ -77,7 +77,7 @@ function App() {
                 <Route
                   path="/photographer/dashboard"
                   element={
-                    <ProtectedRoute allowedRoles={['photographer', 'admin']}>
+                    <ProtectedRoute allowedRoles={['creator', 'photographer', 'admin']}>
                       <PhotographerDashboard />
                     </ProtectedRoute>
                   }
@@ -85,7 +85,7 @@ function App() {
                 <Route
                   path="/photographer/settings"
                   element={
-                    <ProtectedRoute allowedRoles={['photographer', 'admin']}>
+                    <ProtectedRoute allowedRoles={['creator', 'photographer', 'admin']}>
                       <PhotographerSettings />
                     </ProtectedRoute>
                   }
@@ -93,7 +93,7 @@ function App() {
                 <Route
                   path="/photographer/packages"
                   element={
-                    <ProtectedRoute allowedRoles={['photographer', 'admin']}>
+                    <ProtectedRoute allowedRoles={['creator', 'photographer', 'admin']}>
                       <PackageSettings />
                     </ProtectedRoute>
                   }
@@ -101,7 +101,7 @@ function App() {
                 <Route
                   path="/photographer/albums/new"
                   element={
-                    <ProtectedRoute allowedRoles={['photographer', 'admin']}>
+                    <ProtectedRoute allowedRoles={['creator', 'photographer', 'admin']}>
                       <CreateAlbum />
                     </ProtectedRoute>
                   }
@@ -109,7 +109,7 @@ function App() {
                 <Route
                   path="/photographer/albums/:albumTitle/edit"
                   element={
-                    <ProtectedRoute allowedRoles={['photographer', 'admin']}>
+                    <ProtectedRoute allowedRoles={['creator', 'photographer', 'admin']}>
                       <AlbumDetails />
                     </ProtectedRoute>
                   }
@@ -117,7 +117,7 @@ function App() {
                 <Route
                   path="/photographer/upload"
                   element={
-                    <ProtectedRoute allowedRoles={['photographer', 'admin']}>
+                    <ProtectedRoute allowedRoles={['creator', 'photographer', 'admin']}>
                       <UploadPage />
                     </ProtectedRoute>
                   }

@@ -103,7 +103,18 @@ const AlbumFaceClassifier = ({ album, photos }) => {
             setProgress({ current: i + 1, total: photos.length, currentTitle: photo.title || `Photo ${i + 1}` });
 
             try {
-                const img = await loadImageFromUrl(photo.watermarked_url);
+                // Prefer the unwatermarked original image for cleaner detection & face avatars
+                let scanUrl = photo.watermarked_url;
+                if (photo.original_url) {
+                    const { data: signedData, error: signError } = await supabase.storage
+                        .from('original-photos')
+                        .createSignedUrl(photo.original_url, 600);
+                    if (!signError && signedData?.signedUrl) {
+                        scanUrl = signedData.signedUrl;
+                    }
+                }
+
+                const img = await loadImageFromUrl(scanUrl);
                 const detections = await detectFacesInImage(img, 0.45);
                 for (const det of detections) {
                     collected.push({

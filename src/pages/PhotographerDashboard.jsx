@@ -158,7 +158,13 @@ const PhotographerDashboard = () => {
                 .eq('id', txId);
 
             if (error) throw error;
-            setToast({ message: 'Payment approved! Photos unlocked.', type: 'success' });
+
+            // Send purchase confirmation email (non-blocking)
+            supabase.functions.invoke('send-order-confirmation', {
+                body: { transactionId: txId }
+            }).catch(emailErr => console.warn('Order confirmation email skipped:', emailErr));
+
+            setToast({ message: 'Payment approved! Photos unlocked & confirmation email sent.', type: 'success' });
             fetchSales(); // Refresh the list
         } catch (error) {
             console.error('Error approving payment:', error);
@@ -237,7 +243,7 @@ const PhotographerDashboard = () => {
     return (
         <div className="dashboard-container">
             <header className="dashboard-header">
-                <h1>{profile?.role === 'admin' ? 'Photographer Dashboard (Admin Mode)' : 'Photographer Dashboard'}</h1>
+                <h1>{profile?.role === 'admin' ? `${t('dashboard')} (Admin Mode)` : t('dashboard')}</h1>
                 <div className="dashboard-actions">
                     <Button
                         variant="secondary"
@@ -271,6 +277,44 @@ const PhotographerDashboard = () => {
             />
 
             <ConnectStripe />
+
+            {['creator', 'photographer'].includes(profile?.role) && profile?.is_approved === false && (
+                <div
+                    style={{
+                        background: profile?.approval_status === 'rejected' ? '#fef2f2' : '#fff7ed',
+                        border: `1px solid ${profile?.approval_status === 'rejected' ? '#fecaca' : '#fed7aa'}`,
+                        borderLeft: `4px solid ${profile?.approval_status === 'rejected' ? '#dc2626' : '#f5a623'}`,
+                        borderRadius: '6px',
+                        padding: '1rem 1.25rem',
+                        margin: '1rem 0 1.5rem 0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.35rem'
+                    }}
+                >
+                    <strong style={{
+                        color: profile?.approval_status === 'rejected' ? '#991b1b' : '#9a3412',
+                        fontSize: '0.95rem',
+                        fontFamily: "'Montserrat', sans-serif",
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.03em'
+                    }}>
+                        {profile?.approval_status === 'rejected'
+                            ? 'Account Not Approved for Selling'
+                            : 'Account Pending Admin Approval'}
+                    </strong>
+                    <p style={{
+                        margin: 0,
+                        fontSize: '0.875rem',
+                        color: profile?.approval_status === 'rejected' ? '#7f1d1d' : '#7c2d12',
+                        lineHeight: 1.5
+                    }}>
+                        {profile?.approval_status === 'rejected'
+                            ? 'Your photographer account has not been approved to publish or sell albums yet. Please contact support if you believe this is a mistake.'
+                            : 'You can prepare your profile, payment settings, and draft albums now. Once an administrator approves your account, you will be able to publish albums and start selling.'}
+                    </p>
+                </div>
+            )}
 
             {/* Tabs */}
             <div className="dashboard-tabs">
@@ -825,10 +869,13 @@ const PhotographerDashboard = () => {
                 .dashboard-header h1 {
                     font-size: 1.8rem;
                     font-weight: 800;
+                    margin: 0;
+                    line-height: 1.1;
                 }
 
                 .dashboard-actions {
                     display: flex;
+                    align-items: center;
                     gap: 1rem;
                 }
                 

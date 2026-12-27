@@ -114,7 +114,7 @@ const AdminSelfieSearch = () => {
         try {
             const { data, error } = await supabase
                 .from('photos')
-                .select('id, title, watermarked_url, created_at')
+                .select('id, title, original_url, watermarked_url, created_at')
                 .eq('album_id', albumId)
                 .order('created_at', { ascending: false });
 
@@ -173,7 +173,18 @@ const AdminSelfieSearch = () => {
             });
 
             try {
-                const img = await loadImageFromUrl(photo.watermarked_url);
+                // Prefer the unwatermarked original image for cleaner detection & face avatars
+                let scanUrl = photo.watermarked_url;
+                if (photo.original_url) {
+                    const { data: signedData, error: signError } = await supabase.storage
+                        .from('original-photos')
+                        .createSignedUrl(photo.original_url, 600);
+                    if (!signError && signedData?.signedUrl) {
+                        scanUrl = signedData.signedUrl;
+                    }
+                }
+
+                const img = await loadImageFromUrl(scanUrl);
                 const detections = await detectFacesInImage(img, 0.45);
                 for (const det of detections) {
                     collectedFaces.push({

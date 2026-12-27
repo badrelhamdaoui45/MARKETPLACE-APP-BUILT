@@ -301,21 +301,26 @@ const CreateAlbum = () => {
 
             <style>{`
                 .create-album-container {
-                    padding: 2rem 4rem;
+                    padding: 2rem 1.5rem 3rem;
                     width: 100%;
-                    max-width: 100%;
-                    margin: 0;
-                    background: #ffffff;
+                    max-width: 720px;
+                    margin: 0 auto;
                 }
 
-                h1 {
-                    margin-bottom: 2rem;
+                .create-album-container h1 {
+                    margin-bottom: 1.5rem;
+                    font-size: 1.75rem;
                     font-weight: 800;
                     letter-spacing: -0.02em;
+                    color: var(--primary-blue);
                 }
 
                 .form-card {
-                    padding: 2.5rem;
+                    padding: 2rem;
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 12px;
+                    box-shadow: 0 4px 20px rgba(10, 22, 43, 0.05);
                 }
 
                 .cover-upload-section {
@@ -326,11 +331,11 @@ const CreateAlbum = () => {
                 }
 
                 .cover-preview-box {
-                    width: 240px;
-                    height: 240px;
+                    width: 160px;
+                    height: 160px;
                     border-radius: var(--radius-md);
-                    border: 2px dashed var(--border-subtle);
-                    background: #ffffff;
+                    border: 2px dashed #cbd5e1;
+                    background: #f8fafc;
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -343,11 +348,11 @@ const CreateAlbum = () => {
                 }
 
                 .checkbox-group {
-                    background: #ffffff;
-                    padding: 1.25rem;
+                    background: #f8fafc;
+                    padding: 1rem 1.25rem;
                     border-radius: var(--radius-md);
                     border: 1px solid var(--border-subtle);
-                    margin-bottom: 2rem;
+                    margin-bottom: 1.25rem;
                 }
 
                 .checkbox-label {

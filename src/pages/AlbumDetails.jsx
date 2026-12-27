@@ -298,6 +298,14 @@ const AlbumDetails = () => {
     };
 
     const handlePublishToggle = async () => {
+        if (!album.is_published && ['creator', 'photographer'].includes(profile?.role) && profile?.is_approved === false) {
+            alert(
+                profile?.approval_status === 'rejected'
+                    ? 'Your account is not approved to publish albums. Please contact support.'
+                    : 'Your photographer account is pending admin approval. You can publish albums and start selling once approved.'
+            );
+            return;
+        }
         try {
             const { error } = await supabase
                 .from('albums')
@@ -308,6 +316,7 @@ const AlbumDetails = () => {
             setAlbum({ ...album, is_published: !album.is_published });
         } catch (error) {
             console.error('Error updating album:', error);
+            alert(error.message || 'Could not update album publish status.');
         }
     };
 
@@ -1460,10 +1469,10 @@ const AlbumDetails = () => {
 
             <style>{`
                 .album-details-container {
-                    padding: 2rem 4rem;
+                    padding: 2rem 1.5rem 3rem;
                     width: 100%;
-                    max-width: 100%;
-                    margin: 0;
+                    max-width: 1120px;
+                    margin: 0 auto;
                     min-height: 80vh;
                 }
 

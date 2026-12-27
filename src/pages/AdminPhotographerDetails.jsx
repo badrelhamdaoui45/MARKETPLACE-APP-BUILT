@@ -170,6 +170,28 @@ const AdminPhotographerDetails = () => {
         }
     };
 
+    const handleApprovalUpdate = async (status) => {
+        const isApproved = status === 'approved';
+        setSavingOverride(true);
+        try {
+            const { error } = await supabase
+                .from('profiles')
+                .update({
+                    is_approved: isApproved,
+                    approval_status: status,
+                    approved_at: isApproved ? new Date().toISOString() : null
+                })
+                .eq('id', photographer.id);
+
+            if (error) throw error;
+            await fetchPhotographerData();
+        } catch (err) {
+            alert('Failed to update approval status: ' + err.message);
+        } finally {
+            setSavingOverride(false);
+        }
+    };
+
     // Find active plan details (custom override takes priority)
     const activePlan = plans.find(pl => pl.id === photographer.plan_id);
     const hasCustomLimit = photographer.custom_upload_limit !== null && photographer.custom_upload_limit !== undefined;
@@ -206,10 +228,47 @@ const AdminPhotographerDetails = () => {
                 <div className="profile-info-main">
                     <h1 className="profile-name">
                         {photographer.full_name || 'No Name'}
-                        {photographer.stripe_account_id ? (
-                            <span className="verified-badge"><CheckCircle size={14} /> Verified</span>
+                        {photographer.is_approved === false ? (
+                            <span
+                                style={{
+                                    background: photographer.approval_status === 'rejected' ? '#fef2f2' : '#fff7ed',
+                                    color: photographer.approval_status === 'rejected' ? '#b91c1c' : '#c2410c',
+                                    border: `1px solid ${photographer.approval_status === 'rejected' ? '#fecaca' : '#fdba74'}`,
+                                    padding: '0.2rem 0.65rem',
+                                    borderRadius: '999px',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    marginLeft: '0.5rem'
+                                }}
+                            >
+                                <XCircle size={13} /> {photographer.approval_status === 'rejected' ? 'Rejected' : 'Pending Approval'}
+                            </span>
                         ) : (
-                            <span className="unverified-badge"><XCircle size={14} /> Unverified</span>
+                            <span
+                                style={{
+                                    background: '#ecfdf5',
+                                    color: '#047857',
+                                    border: '1px solid #a7f3d0',
+                                    padding: '0.2rem 0.65rem',
+                                    borderRadius: '999px',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    marginLeft: '0.5rem'
+                                }}
+                            >
+                                <CheckCircle size={13} /> Approved to Sell
+                            </span>
+                        )}
+                        {photographer.stripe_account_id ? (
+                            <span className="verified-badge"><CheckCircle size={14} /> Stripe Linked</span>
+                        ) : (
+                            <span className="unverified-badge"><XCircle size={14} /> Stripe Unlinked</span>
                         )}
                     </h1>
                     <div className="profile-meta-grid">
@@ -224,7 +283,25 @@ const AdminPhotographerDetails = () => {
                         )}
                     </div>
                 </div>
-                <div className="profile-actions-right">
+                <div className="profile-actions-right" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {photographer.is_approved === false ? (
+                        <Button
+                            onClick={() => handleApprovalUpdate('approved')}
+                            disabled={savingOverride}
+                            style={{ background: '#10b981', color: '#fff', border: 'none' }}
+                        >
+                            Approve Account
+                        </Button>
+                    ) : (
+                        <Button
+                            variant="outline"
+                            onClick={() => handleApprovalUpdate('rejected')}
+                            disabled={savingOverride}
+                            style={{ borderColor: '#fecaca', color: '#b91c1c' }}
+                        >
+                            Suspend / Revoke
+                        </Button>
+                    )}
                     <Button variant="orange" onClick={() => window.location.href = `mailto:${photographer.email}`}>
                         Contact User
                     </Button>

@@ -102,7 +102,7 @@ const Cart = () => {
                     const commissionAmount = amount * (commissionPercent / 100);
 
                     // 4. Insert Transaction
-                    const { error } = await supabase.from('transactions').insert({
+                    const { data: insertedTx, error } = await supabase.from('transactions').insert({
                         order_number: generateOrderNumber(),
                         buyer_id: user?.id || null, // Can be null (guest)
                         buyer_email: profile?.email || user?.email || null,
@@ -114,13 +114,18 @@ const Cart = () => {
                         status: 'paid',
                         unlocked_photo_ids: photoIds,
                         currency: searchParams.get('currency') || 'USD'
-                    });
+                    }).select('id').single();
 
                     if (error) {
                         console.error("Failed to record transaction:", error);
                         alert("Database Error: " + error.message + ". Please contact support with Session ID: " + sessionIdParam);
                     } else {
                         console.log("Transaction recorded successfully via Cart return.");
+                        if (insertedTx?.id) {
+                            supabase.functions.invoke('send-order-confirmation', {
+                                body: { transactionId: insertedTx.id }
+                            }).catch(emailErr => console.warn('Order confirmation email skipped:', emailErr));
+                        }
                     }
                 }
             } catch (err) {
@@ -256,6 +261,12 @@ const Cart = () => {
                     .order('created_at', { ascending: false })
                     .limit(1)
                     .single();
+
+                if (finalPaymentMethod === 'free' && newTx?.id) {
+                    supabase.functions.invoke('send-order-confirmation', {
+                        body: { transactionId: newTx.id }
+                    }).catch(emailErr => console.warn('Order confirmation email skipped:', emailErr));
+                }
 
                 setPurchasing(false);
                 setIsCheckoutOpen(false);

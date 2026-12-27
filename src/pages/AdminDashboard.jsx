@@ -156,7 +156,7 @@ const AdminDashboard = () => {
             const { data: pros, error: prosError } = await supabase
                 .from('profiles')
                 .select('*, photographer_private_data(*)')
-                .eq('role', 'photographer');
+                .eq('role', 'creator');
 
             if (prosError) throw prosError;
 
@@ -623,12 +623,49 @@ const AdminDashboard = () => {
         return Object.values(grouped).sort((a, b) => new Date(a.date) - new Date(b.date));
     }, [filteredTransactions]);
 
+    const handleApprovalUpdate = async (photographerId, status) => {
+        const isApproved = status === 'approved';
+        try {
+            const { error } = await supabase
+                .from('profiles')
+                .update({
+                    is_approved: isApproved,
+                    approval_status: status,
+                    approved_at: isApproved ? new Date().toISOString() : null
+                })
+                .eq('id', photographerId);
+
+            if (error) throw error;
+
+            setPhotographers(prev => prev.map(p =>
+                p.id === photographerId
+                    ? { ...p, is_approved: isApproved, approval_status: status, approved_at: isApproved ? new Date().toISOString() : null }
+                    : p
+            ));
+            setToastMessage(
+                status === 'approved'
+                    ? 'Photographer approved and can now sell!'
+                    : status === 'rejected'
+                        ? 'Photographer approval revoked.'
+                        : 'Photographer moved to pending.'
+            );
+            setShowToast(true);
+            setTimeout(() => setShowToast(false), 3000);
+        } catch (err) {
+            console.error('Error updating approval:', err);
+            alert('Failed to update approval status: ' + err.message);
+        }
+    };
+
     const filteredPhotographers = useMemo(() => {
         let result = photographers.filter(p => {
             const matchesSearch = p.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 p.email?.toLowerCase().includes(searchTerm.toLowerCase());
 
             const matchesSales = salesFilter === 'all' ||
+                (salesFilter === 'pending-approval' && p.is_approved === false && p.approval_status !== 'rejected') ||
+                (salesFilter === 'approved' && p.is_approved !== false) ||
+                (salesFilter === 'rejected' && p.approval_status === 'rejected') ||
                 (salesFilter === 'with-sales' && p.salesCount > 0) ||
                 (salesFilter === 'no-sales' && p.salesCount === 0);
 
@@ -830,6 +867,20 @@ const AdminDashboard = () => {
                             <div className="table-title-group">
                                 <h2 className="table-title">Photographer Management</h2>
                                 <span className="results-count">{filteredPhotographers.length} photographers</span>
+                                {photographers.filter(p => p.is_approved === false && p.approval_status !== 'rejected').length > 0 && (
+                                    <span style={{
+                                        background: '#fff7ed',
+                                        color: '#9a3412',
+                                        border: '1px solid #fdba74',
+                                        padding: '0.2rem 0.6rem',
+                                        borderRadius: '999px',
+                                        fontSize: '0.72rem',
+                                        fontWeight: 700,
+                                        marginLeft: '0.5rem'
+                                    }}>
+                                        {photographers.filter(p => p.is_approved === false && p.approval_status !== 'rejected').length} pending approval
+                                    </span>
+                                )}
                             </div>
 
                             <div className="table-controls">
@@ -850,6 +901,9 @@ const AdminDashboard = () => {
                                         onChange={(e) => setSalesFilter(e.target.value)}
                                     >
                                         <option value="all">All Status</option>
+                                        <option value="pending-approval">Pending Approval</option>
+                                        <option value="approved">Approved</option>
+                                        <option value="rejected">Rejected</option>
                                         <option value="with-sales">With Sales</option>
                                         <option value="no-sales">No Sales</option>
                                     </select>
@@ -875,6 +929,7 @@ const AdminDashboard = () => {
                                 <thead>
                                     <tr>
                                         <th>PHOTOGRAPHER</th>
+                                        <th>APPROVAL</th>
                                         <th>STRIPE STATUS</th>
                                         <th>PLAN</th>
                                         <th>ALBUMS</th>
@@ -887,7 +942,7 @@ const AdminDashboard = () => {
                                 <tbody>
                                     {filteredPhotographers.length === 0 ? (
                                         <tr>
-                                            <td colSpan="8" className="empty-results">
+                                            <td colSpan="9" className="empty-results">
                                                 No photographers found matching your filters.
                                             </td>
                                         </tr>
@@ -907,6 +962,57 @@ const AdminDashboard = () => {
                                                                 <span className="user-email">{p.email}</span>
                                                             </div>
                                                         </div>
+                                                    </td>
+                                                    <td>
+                                                        {p.is_approved === false ? (
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                                                <span
+                                                                    style={{
+                                                                        background: p.approval_status === 'rejected' ? '#fef2f2' : '#fff7ed',
+                                                                        color: p.approval_status === 'rejected' ? '#b91c1c' : '#c2410c',
+                                                                        border: `1px solid ${p.approval_status === 'rejected' ? '#fecaca' : '#fdba74'}`,
+                                                                        padding: '0.2rem 0.55rem',
+                                                                        borderRadius: '4px',
+                                                                        fontSize: '0.72rem',
+                                                                        fontWeight: 700,
+                                                                        textTransform: 'uppercase'
+                                                                    }}
+                                                                >
+                                                                    {p.approval_status === 'rejected' ? 'Rejected' : 'Pending'}
+                                                                </span>
+                                                                <button
+                                                                    onClick={() => handleApprovalUpdate(p.id, 'approved')}
+                                                                    style={{
+                                                                        background: '#10b981',
+                                                                        color: '#fff',
+                                                                        border: 'none',
+                                                                        borderRadius: '4px',
+                                                                        padding: '0.25rem 0.55rem',
+                                                                        fontSize: '0.7rem',
+                                                                        fontWeight: 700,
+                                                                        cursor: 'pointer',
+                                                                        textTransform: 'uppercase'
+                                                                    }}
+                                                                >
+                                                                    Approve
+                                                                </button>
+                                                            </div>
+                                                        ) : (
+                                                            <span
+                                                                style={{
+                                                                    background: '#ecfdf5',
+                                                                    color: '#047857',
+                                                                    border: '1px solid #a7f3d0',
+                                                                    padding: '0.2rem 0.55rem',
+                                                                    borderRadius: '4px',
+                                                                    fontSize: '0.72rem',
+                                                                    fontWeight: 700,
+                                                                    textTransform: 'uppercase'
+                                                                }}
+                                                            >
+                                                                Approved
+                                                            </span>
+                                                        )}
                                                     </td>
                                                     <td>
                                                         <span className={`status-chip ${p.stripe_account_id ? 'linked' : 'pending'}`}>
@@ -933,7 +1039,7 @@ const AdminDashboard = () => {
                                                 </tr>
                                                 {selectedPhotographer === p.id && (
                                                     <tr className="detail-row">
-                                                        <td colSpan="8">
+                                                        <td colSpan="9">
                                                             <div className="inspected-details">
                                                                 <div className="detail-grid">
                                                                     <div className="detail-col">

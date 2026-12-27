@@ -2,9 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../../lib/supabase';
 import { createClient } from '@supabase/supabase-js';
 import Button from '../ui/Button';
-import { 
-    Search, User, Mail, Phone, Globe, ShieldCheck, 
-    Download, Edit, Calendar, DollarSign, ShoppingBag, 
+import {
+    Search, User, Mail, Phone, Globe, ShieldCheck,
+    Download, Edit, Calendar, DollarSign, ShoppingBag,
     Plus, X, Filter, ChevronRight, Check, Eye, ExternalLink, Loader
 } from 'lucide-react';
 import Modal from '../ui/Modal';
@@ -23,11 +23,11 @@ export default function AdminBuyersDirectory() {
     const [methodFilter, setMethodFilter] = useState('all'); // 'all', 'stripe', 'bank_transfer', 'free'
     const [preInscriptions, setPreInscriptions] = useState([]);
     const [typeFilter, setTypeFilter] = useState('all'); // 'all', 'buyers', 'leads'
-    
+
     // Details drawer state
     const [selectedBuyer, setSelectedBuyer] = useState(null);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-    
+
     // Photo viewing state
     const [selectedPhoto, setSelectedPhoto] = useState(null);
     const [photoDetails, setPhotoDetails] = useState([]);
@@ -145,7 +145,7 @@ export default function AdminBuyersDirectory() {
         preInscriptions.forEach(pre => {
             if (!pre.email) return;
             const email = pre.email.toLowerCase().trim();
-            
+
             if (!buyersMap[email]) {
                 buyersMap[email] = {
                     id: null,
@@ -166,7 +166,7 @@ export default function AdminBuyersDirectory() {
                     currencies: new Set()
                 };
             }
-            
+
             buyersMap[email].pre_inscriptions.push(pre);
             if (pre.phone && pre.phone !== 'N/A' && buyersMap[email].phone === 'N/A') {
                 buyersMap[email].phone = pre.phone;
@@ -179,12 +179,12 @@ export default function AdminBuyersDirectory() {
         // 2. Process transactions (Buyers)
         transactions.forEach(tx => {
             const email = (tx.buyer?.email || tx.buyer_email || 'guest@example.com').toLowerCase().trim();
-            
+
             if (!buyersMap[email]) {
                 buyersMap[email] = {
                     id: tx.buyer?.id || null, // profile ID
                     email: email,
-                    full_name: tx.buyer?.full_name || tx.buyer_email?.split('@')[0] || 'Runner',
+                    full_name: tx.buyer?.full_name || tx.buyer_email?.split('@')[0] || 'Athlete',
                     phone: tx.buyer?.phone || tx.buyer?.whatsapp || 'N/A',
                     country: tx.buyer?.country || 'N/A',
                     created_at: tx.buyer?.created_at || tx.created_at,
@@ -270,7 +270,7 @@ export default function AdminBuyersDirectory() {
     const filteredBuyers = useMemo(() => {
         return buyersList.filter(buyer => {
             // Search filter (name, email, phone)
-            const matchesSearch = 
+            const matchesSearch =
                 buyer.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 buyer.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 buyer.phone.toLowerCase().includes(searchTerm.toLowerCase());
@@ -289,7 +289,7 @@ export default function AdminBuyersDirectory() {
                 const matchesPurchaseFilters = buyer.purchases.some(tx => {
                     // Photographer match
                     if (photographerFilter !== 'all' && tx.album?.photographer?.id !== photographerFilter) return false;
-                    
+
                     // Album match
                     if (albumFilter !== 'all' && tx.album?.id !== albumFilter) return false;
 
@@ -318,7 +318,7 @@ export default function AdminBuyersDirectory() {
                 const matchesPreInscriptionFilters = buyer.pre_inscriptions.some(pre => {
                     // Photographer match
                     if (photographerFilter !== 'all' && pre.album?.photographer?.id !== photographerFilter) return false;
-                    
+
                     // Album match
                     if (albumFilter !== 'all' && pre.album?.id !== albumFilter) return false;
 
@@ -353,7 +353,7 @@ export default function AdminBuyersDirectory() {
         const count = filteredBuyers.length;
         const totalVolume = filteredBuyers.reduce((sum, b) => sum + b.total_spent, 0);
         const totalCommission = filteredBuyers.reduce((sum, b) => sum + b.total_commission, 0);
-        
+
         // Count buyers vs leads
         const buyersCount = filteredBuyers.filter(b => !b.is_lead).length;
         const leadsCount = filteredBuyers.filter(b => b.is_lead).length;
@@ -398,7 +398,7 @@ export default function AdminBuyersDirectory() {
                 .from('photos')
                 .select('id, title, watermarked_url, original_url')
                 .in('id', photoIds);
-            
+
             if (error) throw error;
             setPhotoDetails(data || []);
         } catch (err) {
@@ -419,12 +419,12 @@ export default function AdminBuyersDirectory() {
         });
         setPhotoDetails([]);
         setIsEditing(false);
-        
+
         // Pre-fetch photo previews for their latest purchase if any
         if (buyer.purchases?.[0]?.unlocked_photo_ids) {
             fetchPhotoPreviews(buyer.purchases[0].unlocked_photo_ids);
         }
-        
+
         setIsDrawerOpen(true);
     };
 
@@ -450,10 +450,10 @@ export default function AdminBuyersDirectory() {
 
             showToast('Buyer profile updated successfully!');
             setIsEditing(false);
-            
+
             // Refresh local database transactions/profiles
             await fetchTransactions();
-            
+
             // Update currently selected buyer locally in state
             setSelectedBuyer(prev => ({
                 ...prev,
@@ -492,7 +492,7 @@ export default function AdminBuyersDirectory() {
                 options: {
                     data: {
                         full_name: addForm.fullName,
-                        role: 'runner',
+                        role: 'athlete',
                         phone: addForm.phone,
                         country: addForm.country
                     }
@@ -525,7 +525,7 @@ export default function AdminBuyersDirectory() {
     const handleExportCSV = () => {
         try {
             const headers = ['Name', 'Email', 'Phone', 'Country', 'Type', 'Total Spent', 'Commission Paid', 'Purchases Count', 'Registered/First Date', 'Last Purchase Date', 'Pre-Subscribed Albums'];
-            
+
             const rows = filteredBuyers.map(b => [
                 b.full_name,
                 b.email,
@@ -540,9 +540,9 @@ export default function AdminBuyersDirectory() {
                 b.pre_inscriptions ? b.pre_inscriptions.map(pre => pre.album?.title || 'Unknown').join('; ') : ''
             ]);
 
-            const csvContent = "data:text/csv;charset=utf-8," 
+            const csvContent = "data:text/csv;charset=utf-8,"
                 + [headers.join(','), ...rows.map(e => e.map(val => `"${val.replace(/"/g, '""')}"`).join(','))].join('\n');
-            
+
             const encodedUri = encodeURI(csvContent);
             const link = document.createElement("a");
             link.setAttribute("href", encodedUri);
@@ -561,7 +561,7 @@ export default function AdminBuyersDirectory() {
     const handleExportIndividualCSV = (buyer) => {
         try {
             const headers = ['Order Number', 'Date', 'Album Title', 'Photographer', 'Amount Paid', 'Platform Commission', 'Payment Method', 'Status', 'Photos Purchased'];
-            
+
             const rows = buyer.purchases.map(tx => [
                 tx.order_number || 'N/A',
                 new Date(tx.created_at).toLocaleDateString(),
@@ -574,9 +574,9 @@ export default function AdminBuyersDirectory() {
                 tx.unlocked_photo_ids?.length || 0
             ]);
 
-            const csvContent = "data:text/csv;charset=utf-8," 
+            const csvContent = "data:text/csv;charset=utf-8,"
                 + [headers.join(','), ...rows.map(e => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))].join('\n');
-            
+
             const encodedUri = encodeURI(csvContent);
             const link = document.createElement("a");
             link.setAttribute("href", encodedUri);
@@ -753,16 +753,16 @@ export default function AdminBuyersDirectory() {
 
                     {/* Action buttons */}
                     <div className="controls-actions">
-                        <Button 
-                            variant="outline" 
+                        <Button
+                            variant="outline"
                             onClick={handleExportCSV}
                             className="export-btn"
                             disabled={filteredBuyers.length === 0}
                         >
                             <Download size={16} /> Export to CSV
                         </Button>
-                        <Button 
-                            variant="primary" 
+                        <Button
+                            variant="primary"
                             onClick={() => setIsAddModalOpen(true)}
                             className="add-buyer-btn"
                         >
@@ -828,14 +828,14 @@ export default function AdminBuyersDirectory() {
                                         {formatPrice(buyer.total_spent, buyer.currency)}
                                     </td>
                                     <td className="text-muted font-medium">
-                                        {buyer.is_lead 
-                                            ? `Alert: ${new Date(buyer.created_at).toLocaleDateString()}` 
+                                        {buyer.is_lead
+                                            ? `Alert: ${new Date(buyer.created_at).toLocaleDateString()}`
                                             : (buyer.last_purchase_date ? new Date(buyer.last_purchase_date).toLocaleDateString() : 'N/A')
                                         }
                                     </td>
                                     <td>
-                                        <button 
-                                            className="action-icon-btn" 
+                                        <button
+                                            className="action-icon-btn"
                                             onClick={() => handleViewDetails(buyer)}
                                             title="View Buyer Drawer Profile"
                                         >
@@ -874,7 +874,7 @@ export default function AdminBuyersDirectory() {
                                 <div className="section-header">
                                     <h3>Buyer Contact Details</h3>
                                     {!selectedBuyer.is_guest && (
-                                        <button 
+                                        <button
                                             className={`edit-toggle-btn ${isEditing ? 'active' : ''}`}
                                             onClick={() => setIsEditing(!isEditing)}
                                         >
@@ -911,8 +911,8 @@ export default function AdminBuyersDirectory() {
                                                 placeholder="e.g. Morocco, France"
                                             />
                                         </div>
-                                        <Button 
-                                            variant="primary" 
+                                        <Button
+                                            variant="primary"
                                             onClick={handleSaveProfile}
                                             disabled={savingProfile}
                                             className="save-profile-btn"
@@ -979,7 +979,7 @@ export default function AdminBuyersDirectory() {
                                 <div className="section-header">
                                     <h3>Chronological Purchase History</h3>
                                     {selectedBuyer.purchases && selectedBuyer.purchases.length > 0 && (
-                                        <button 
+                                        <button
                                             onClick={() => handleExportIndividualCSV(selectedBuyer)}
                                             className="export-single-btn"
                                         >
@@ -1103,10 +1103,10 @@ export default function AdminBuyersDirectory() {
                             <div className="watermark-overlay">ADMIN CONSOLE SECURE PREVIEW</div>
                         </div>
                         <div className="lightbox-footer-actions">
-                            <a 
-                                href={selectedPhoto.original_url || selectedPhoto.watermarked_url} 
-                                target="_blank" 
-                                rel="noopener noreferrer" 
+                            <a
+                                href={selectedPhoto.original_url || selectedPhoto.watermarked_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className="external-source-link"
                             >
                                 <ExternalLink size={14} /> Open Original S3 File in New Tab
@@ -1137,7 +1137,7 @@ export default function AdminBuyersDirectory() {
                                     onChange={(e) => setAddForm({ ...addForm, fullName: e.target.value })}
                                 />
                             </div>
-                            
+
                             <div className="form-group">
                                 <label>Email Address *</label>
                                 <input

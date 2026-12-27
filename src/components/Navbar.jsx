@@ -18,7 +18,7 @@ const Navbar = () => {
     const { language, changeLanguage, t } = useLanguage();
 
     const isProvider = (role) => {
-        const providerRoles = ['photographer', 'Event', 'Club', 'Agency', 'Federation', 'Club/Association', 'Other'];
+        const providerRoles = ['creator', 'photographer', 'Event', 'Club', 'Agency', 'Federation', 'Club/Association', 'Other'];
         return providerRoles.includes(role);
     };
 
@@ -148,7 +148,7 @@ const Navbar = () => {
                                             <span className="profile-menu-name">{profile?.full_name || 'User'}</span>
                                             <span className="profile-menu-email">{user.email}</span>
                                             <span className="role-badge">
-                                                {profile?.role === 'admin' ? 'ADMIN' : (isProvider(profile?.role) ? (profile?.provider_type || profile?.role) : 'RUNNER')}
+                                                {profile?.role === 'admin' ? 'ADMIN' : (isProvider(profile?.role) ? (profile?.provider_type || 'CREATOR') : 'ATHLETE')}
                                             </span>
                                         </div>
 
@@ -222,7 +222,7 @@ const Navbar = () => {
                                 </div>
                                 <div>
                                     <div className="mobile-user-name">{profile?.full_name || 'User'}</div>
-                                    <div className="mobile-user-role">{profile?.role === 'admin' ? 'ADMIN' : (isProvider(profile?.role) ? (profile?.provider_type || profile?.role) : 'RUNNER')}</div>
+                                    <div className="mobile-user-role">{profile?.role === 'admin' ? 'ADMIN' : (isProvider(profile?.role) ? (profile?.provider_type || 'CREATOR') : 'ATHLETE')}</div>
                                 </div>
                             </div>
                         )}

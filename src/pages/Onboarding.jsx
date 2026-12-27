@@ -121,7 +121,7 @@ const Onboarding = () => {
                 formData.email,
                 formData.password,
                 formData.fullName,
-                'photographer', // Use fixed 'photographer' role for this flow
+                'creator', // Use fixed 'creator' role for this flow
                 { // Additional metadata
                     provider_type: formData.userType,
                     preferred_language: formData.language,

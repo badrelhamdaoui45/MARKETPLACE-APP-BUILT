@@ -112,7 +112,7 @@ const PhotographerProfile = () => {
                     .from('profiles')
                     .select('*')
                     .eq('id', decodedParam)
-                    .eq('role', 'photographer')
+                    .eq('role', 'creator')
                     .single();
                 photographerData = data;
             }
@@ -123,7 +123,7 @@ const PhotographerProfile = () => {
                     .from('profiles')
                     .select('*')
                     .ilike('full_name', decodedParam) // Use ilike for case-insensitive
-                    .eq('role', 'photographer')
+                    .eq('role', 'creator')
                     .single();
 
                 if (!error) photographerData = data;
