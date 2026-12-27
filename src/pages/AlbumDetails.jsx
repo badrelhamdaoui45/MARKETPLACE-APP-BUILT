@@ -105,6 +105,7 @@ const AlbumDetails = () => {
     const [visiblePhotosCount, setVisiblePhotosCount] = useState(12);
     const [selfieLabEnabled, setSelfieLabEnabled] = useState(false);
     const [uploadingBanner, setUploadingBanner] = useState(false);
+    const [activeEditTab, setActiveEditTab] = useState('photos');
 
     const handleBannerUpload = async (e) => {
         const file = e.target.files?.[0];
@@ -906,6 +907,7 @@ const AlbumDetails = () => {
                                 </div>
                             )}
 
+                            {activeEditTab === 'pricing' && (
                             <div className="album-packages-section">
                                 <div className="packages-header-row">
                                     <label className="modern-label">PRICING</label>
@@ -966,7 +968,9 @@ const AlbumDetails = () => {
                                     </div>
                                 )}
                             </div>
+                            )}
 
+                            {activeEditTab === 'settings' && (
                             <div className="album-pre-inscription-section">
                                 <div className="packages-header-row">
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -1056,7 +1060,9 @@ const AlbumDetails = () => {
                                     </div>
                                 )}
                             </div>
+                            )}
 
+                            {activeEditTab === 'pricing' && (
                             <div className="album-popup-management-section">
                                 <div className="packages-header-row">
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -1188,6 +1194,7 @@ const AlbumDetails = () => {
                                     </div>
                                 )}
                             </div>
+                            )}
                         </div>
 
                         <div className="share-link-banner">
@@ -1216,7 +1223,44 @@ const AlbumDetails = () => {
                 </div>
             </header>
 
+            {/* Clean 4-Tab Workspace Switcher */}
+            <nav className="album-edit-tabs" aria-label="Album editor sections">
+                <button
+                    type="button"
+                    className={`album-edit-tab ${activeEditTab === 'photos' ? 'active' : ''}`}
+                    onClick={() => setActiveEditTab('photos')}
+                >
+                    Photos
+                    <span className="album-edit-tab-count">{photos.length}</span>
+                </button>
+                <button
+                    type="button"
+                    className={`album-edit-tab ${activeEditTab === 'ai' ? 'active' : ''}`}
+                    onClick={() => setActiveEditTab('ai')}
+                >
+                    AI &amp; Search
+                    {faceClusters.length > 0 && (
+                        <span className="album-edit-tab-count">{faceClusters.length}</span>
+                    )}
+                </button>
+                <button
+                    type="button"
+                    className={`album-edit-tab ${activeEditTab === 'settings' ? 'active' : ''}`}
+                    onClick={() => setActiveEditTab('settings')}
+                >
+                    Banner &amp; Pre-Reg
+                </button>
+                <button
+                    type="button"
+                    className={`album-edit-tab ${activeEditTab === 'pricing' ? 'active' : ''}`}
+                    onClick={() => setActiveEditTab('pricing')}
+                >
+                    Pricing &amp; Popups
+                </button>
+            </nav>
+
             {/* Custom Album Hero Banner Section */}
+            {activeEditTab === 'settings' && (
             <section className="upload-section-card" style={{ marginBottom: '1.5rem' }}>
                 <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                     <div>
@@ -1283,8 +1327,11 @@ const AlbumDetails = () => {
                     </div>
                 )}
             </section>
+            )}
 
-            {/* Upload Section */}
+            {/* Upload & Gallery Tab */}
+            {activeEditTab === 'photos' && (
+            <>
             <section className="upload-section-card">
                 <div className="section-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -1299,11 +1346,6 @@ const AlbumDetails = () => {
                 </div>
                 <PhotoUpload albumId={album.id} onUploadComplete={fetchAlbumDetails} />
             </section>
-
-            {/* Selfie Face Lab (controlled from Admin Console -> Settings) */}
-            {selfieLabEnabled && (
-                <AlbumFaceClassifier album={album} photos={photos} />
-            )}
 
             {/* Photos Grid Section */}
             <section className="photos-section">
@@ -1387,67 +1429,24 @@ const AlbumDetails = () => {
                     )
                 }
             </section>
+            </>
+            )}
 
-            {/* AI Grouping Section */}
-            <section className="grouping-section">
-                <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                        <h2>{t('album_ai_grouping')}</h2>
-                        <p>Identified groups of people in this album</p>
-                    </div>
-                    <Button
-                        variant="primary"
-                        onClick={handleAIGroupingClick}
-                        disabled={isGrouping || photos.length === 0}
-                        className="group-btn"
-                    >
-                        {isGrouping ? (
-                            <><span className="spinner"></span> {t('album_grouping')}</>
-                        ) : (
-                            <><Users size={16} /> {t('album_run_grouping')}</>
-                        )}
-                    </Button>
+            {/* AI & Search Tab */}
+            {activeEditTab === 'ai' && (
+            <>
+            {/* Selfie Face Lab (controlled from Admin Console -> Settings) */}
+            {selfieLabEnabled ? (
+                <AlbumFaceClassifier album={album} photos={photos} />
+            ) : (
+                <div className="empty-state" style={{ padding: '3rem 1.5rem', textAlign: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                    <p style={{ margin: 0, color: '#64748b', fontWeight: 500 }}>
+                        Selfie Face Classifier is currently disabled in Admin Settings.
+                    </p>
                 </div>
-
-                {faceClusters.length === 0 ? (
-                    <div className="empty-state">
-                        <div className="empty-grouping-icon">
-                            <Users size={48} color="#e2e8f0" />
-                        </div>
-                        <p>No person groups identified yet. Run AI Grouping to cluster photos by people.</p>
-                    </div>
-                ) : (
-                    <div className="clusters-grid">
-                        {faceClusters.map(cluster => {
-                            const representativeFace = cluster.photo_faces?.[0];
-                            const box = representativeFace?.bounding_box;
-
-                            return (
-                                <div key={cluster.id} className="cluster-card" onClick={() => setSelectedCluster(cluster)}>
-                                    <div className="cluster-thumbnail">
-                                        <div className="thumbnail-wrapper">
-                                            <FaceCropThumbnail
-                                                src={cluster.thumbnail_url}
-                                                box={box}
-                                                alt={cluster.label}
-                                            />
-                                        </div>
-                                        <div className="photo-count-badge">
-                                            {cluster.photo_count} {cluster.photo_count === 1 ? 'photo' : 'photos'}
-                                        </div>
-                                    </div>
-                                    <div className="cluster-info">
-                                        <div className="runner-label-row">
-                                            <Smile size={14} className="runner-icon" />
-                                            <h3>{cluster.label}</h3>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </section>
+            )}
+            </>
+            )}
 
             {/* Selected Cluster Modal */}
             {selectedCluster && (
@@ -1474,6 +1473,58 @@ const AlbumDetails = () => {
                     max-width: 1120px;
                     margin: 0 auto;
                     min-height: 80vh;
+                }
+
+                .album-edit-tabs {
+                    display: flex;
+                    gap: 0.25rem;
+                    border-bottom: 2px solid #E2E8F0;
+                    margin-bottom: 1.75rem;
+                    overflow-x: auto;
+                    -webkit-overflow-scrolling: touch;
+                }
+
+                .album-edit-tab {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.5rem;
+                    padding: 0.85rem 1.25rem;
+                    background: transparent;
+                    border: none;
+                    border-bottom: 3px solid transparent;
+                    margin-bottom: -2px;
+                    font-family: 'Montserrat', sans-serif;
+                    font-size: 0.82rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                    color: #64748B;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    transition: all 0.18s ease;
+                }
+
+                .album-edit-tab:hover {
+                    color: #0A162B;
+                }
+
+                .album-edit-tab.active {
+                    color: #0A162B;
+                    border-bottom-color: #F5A623;
+                }
+
+                .album-edit-tab-count {
+                    background: #F1F5F9;
+                    color: #475569;
+                    font-size: 0.72rem;
+                    font-weight: 700;
+                    padding: 0.12rem 0.5rem;
+                    border-radius: 999px;
+                }
+
+                .album-edit-tab.active .album-edit-tab-count {
+                    background: #FFF7ED;
+                    color: #D98C10;
                 }
 
                 .album-details-header {

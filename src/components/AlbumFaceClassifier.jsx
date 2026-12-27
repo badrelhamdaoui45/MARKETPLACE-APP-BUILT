@@ -387,7 +387,7 @@ const AlbumFaceClassifier = ({ album, photos }) => {
             {scanning && (
                 <div className="afl-progress">
                     <div className="afl-progress-meta">
-                        <span>Scanning <strong>{progress.currentTitle}</strong></span>
+                        <span>Scanning photo <strong>{progress.current}</strong> of <strong>{progress.total}</strong></span>
                         <span>{pct}%</span>
                     </div>
                     <div className="afl-progress-track">

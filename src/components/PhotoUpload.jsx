@@ -723,8 +723,6 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                         {isPaused && <span className="paused-badge">Paused (Reconnecting...)</span>}
                     </div>
 
-                    <p className="active-file">Processing: <code>{progress.filename}</code></p>
-
                     <div className="progress-bar-bg">
                         <div
                             className={`progress-bar-fill ${isPaused ? 'paused' : ''}`}
