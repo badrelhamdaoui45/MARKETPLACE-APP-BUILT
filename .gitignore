@@ -38,3 +38,6 @@ build/
 
 # OS files
 Thumbs.db
+
+# Local scratch / stress test photos
+scratch/stress-test-5000/

@@ -1389,9 +1389,6 @@ const AlbumDetails = () => {
                                                 className="manage-photo-img"
                                             />
                                             <div className="manage-overlay">
-                                                <div className="photo-info-overlay">
-                                                    <span className="photo-name">{photo.title}</span>
-                                                </div>
                                                 <Button
                                                     variant="danger"
                                                     size="sm"

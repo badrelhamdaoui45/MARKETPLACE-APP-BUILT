@@ -945,14 +945,17 @@ const PhotoUpload = ({ albumId, onUploadComplete }) => {
                             </Button>
                         </div>
                     ) : (
-                        <Button variant="primary" onClick={() => setUploadSummary(null)} style={{
+                        <Button variant="orange" onClick={() => setUploadSummary(null)} style={{
                             height: '38px',
                             padding: '0 1.5rem',
                             fontSize: '0.78rem',
                             letterSpacing: '0.05em',
                             fontFamily: 'var(--font-family-heading)',
                             textTransform: 'uppercase',
-                            fontWeight: 800
+                            fontWeight: 800,
+                            backgroundColor: '#F5A623',
+                            color: '#0A162B',
+                            border: 'none'
                         }}>
                             + Upload More Photos
                         </Button>
