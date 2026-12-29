@@ -5,6 +5,7 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import { stripeCountries } from '../utils/stripeCountries';
 import SearchablePhonePrefixSelect from '../components/SearchablePhonePrefixSelect';
+import { Check } from 'lucide-react';
 import '../components/ui/ui.css';
 import './AuthSplit.css';
 import { supabase } from '../lib/supabase';
@@ -96,15 +97,15 @@ const Login = () => {
                     </p>
                     <div className="auth-feature-list">
                         <div className="auth-feature-item">
-                            <span className="auth-feature-dot">&#10003;</span>
+                            <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
                             <span>Fast Bib &amp; Selfie Photo Search</span>
                         </div>
                         <div className="auth-feature-item">
-                            <span className="auth-feature-dot">&#10003;</span>
+                            <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
                             <span>Instant Watermark-Free Downloads</span>
                         </div>
                         <div className="auth-feature-item">
-                            <span className="auth-feature-dot">&#10003;</span>
+                            <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
                             <span>Creator Dashboard &amp; Analytics</span>
                         </div>
                     </div>

@@ -8,6 +8,7 @@ import Select from '../components/ui/Select';
 import { countries } from '../utils/countries';
 import { stripeCountries } from '../utils/stripeCountries';
 import SearchablePhonePrefixSelect from '../components/SearchablePhonePrefixSelect';
+import { Medal, Camera, Check } from 'lucide-react';
 import '../components/ui/ui.css';
 import './AuthSplit.css';
 
@@ -113,15 +114,15 @@ const Register = () => {
                     </p>
                     <div className="auth-feature-list">
                         <div className="auth-feature-item">
-                            <span className="auth-feature-dot">&#10003;</span>
+                            <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
                             <span>{role === 'creator' ? 'Auto Bib & Selfie Face Search' : 'Instant Bib & Selfie Search'}</span>
                         </div>
                         <div className="auth-feature-item">
-                            <span className="auth-feature-dot">&#10003;</span>
+                            <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
                             <span>{role === 'creator' ? 'Stripe & Direct Bank Payouts' : 'Watermark-Free HD Downloads'}</span>
                         </div>
                         <div className="auth-feature-item">
-                            <span className="auth-feature-dot">&#10003;</span>
+                            <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
                             <span>{role === 'creator' ? 'Custom Watermarks & Pricing' : 'Keep All Orders in One Place'}</span>
                         </div>
                     </div>
@@ -149,10 +150,7 @@ const Register = () => {
                                 onClick={() => setRole('athlete')}
                             >
                                 <div className="auth-role-icon">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <circle cx="11" cy="11" r="8"></circle>
-                                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                                    </svg>
+                                    <Medal size={18} strokeWidth={1.6} />
                                 </div>
                                 <div className="auth-role-meta">
                                     <span className="auth-role-name">Athlete</span>
@@ -165,10 +163,7 @@ const Register = () => {
                                 onClick={() => setRole('creator')}
                             >
                                 <div className="auth-role-icon">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                                        <circle cx="12" cy="13" r="4"></circle>
-                                    </svg>
+                                    <Camera size={18} strokeWidth={1.6} />
                                 </div>
                                 <div className="auth-role-meta">
                                     <span className="auth-role-name">Creator</span>
