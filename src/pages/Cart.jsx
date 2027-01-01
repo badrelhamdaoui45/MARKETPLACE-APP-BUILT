@@ -58,74 +58,41 @@ const Cart = () => {
 
             const albumId = searchParams.get('album_id');
             const photographerId = searchParams.get('photographer_id');
-            const amountStr = searchParams.get('amount');
             const photosParam = searchParams.get('photos');
 
             try {
-                // 1. Idempotency Check: Don't insert if we already have this transaction
-                const { data: existing } = await supabase
-                    .from('transactions')
-                    .select('id')
-                    .eq('stripe_payment_intent_id', sessionIdParam)
-                    .maybeSingle();
-
-                if (existing) {
-                    console.log("Transaction already exists. Skipping insert.");
-                } else {
-                    // 2. Prepare Data
-                    const amount = parseFloat(amountStr);
-                    let photoIds = null;
-                    if (photosParam) {
-                        try {
-                            photoIds = JSON.parse(decodeURIComponent(photosParam));
-                        } catch (e) {
-                            console.error("Error parsing photo IDs:", e);
-                        }
-                    }
-
-                    // 3. Fetch photographer's active subscription plan commission percentage
-                    let commissionPercent = 10.00; // Fallback default
+                let photoIds = null;
+                if (photosParam) {
                     try {
-                        const { data: proProfile, error: profileErr } = await supabase
-                            .from('profiles')
-                            .select('plan_id, pricing_plans(commission_percent)')
-                            .eq('id', photographerId)
-                            .single();
-                        
-                        if (!profileErr && proProfile?.pricing_plans) {
-                            commissionPercent = proProfile.pricing_plans.commission_percent;
-                        }
-                    } catch (err) {
-                        console.warn("Could not fetch photographer plan commission, using fallback 10%:", err);
+                        photoIds = JSON.parse(decodeURIComponent(photosParam));
+                    } catch (e) {
+                        console.error("Error parsing photo IDs:", e);
                     }
+                }
 
-                    const commissionAmount = amount * (commissionPercent / 100);
+                // Verify payment strictly server-side with Stripe via Edge Function
+                const { data: verifyData, error: verifyError } = await supabase.functions.invoke('stripe-service', {
+                    body: {
+                        action: 'verify-checkout-session',
+                        payload: {
+                            sessionId: sessionIdParam,
+                            albumId,
+                            photographerId,
+                            photoIds,
+                        },
+                    },
+                });
 
-                    // 4. Insert Transaction
-                    const { data: insertedTx, error } = await supabase.from('transactions').insert({
-                        order_number: generateOrderNumber(),
-                        buyer_id: user?.id || null, // Can be null (guest)
-                        buyer_email: profile?.email || user?.email || null,
-                        photographer_id: photographerId,
-                        album_id: albumId,
-                        amount: amount,
-                        commission_amount: commissionAmount,
-                        stripe_payment_intent_id: sessionIdParam,
-                        status: 'paid',
-                        unlocked_photo_ids: photoIds,
-                        currency: searchParams.get('currency') || 'USD'
-                    }).select('id').single();
-
-                    if (error) {
-                        console.error("Failed to record transaction:", error);
-                        alert("Database Error: " + error.message + ". Please contact support with Session ID: " + sessionIdParam);
-                    } else {
-                        console.log("Transaction recorded successfully via Cart return.");
-                        if (insertedTx?.id) {
-                            supabase.functions.invoke('send-order-confirmation', {
-                                body: { transactionId: insertedTx.id }
-                            }).catch(emailErr => console.warn('Order confirmation email skipped:', emailErr));
-                        }
+                if (verifyError || verifyData?.error) {
+                    const errMsg = verifyData?.error || verifyError?.message || 'Verification failed';
+                    console.error("Failed to verify Stripe session:", errMsg);
+                    alert("Payment verification error: " + errMsg + ". Please contact support with Session ID: " + sessionIdParam);
+                } else {
+                    console.log("Transaction verified & recorded server-side.");
+                    if (!verifyData?.alreadyExists && verifyData?.transaction?.id) {
+                        supabase.functions.invoke('send-order-confirmation', {
+                            body: { transactionId: verifyData.transaction.id }
+                        }).catch(emailErr => console.warn('Order confirmation email skipped:', emailErr));
                     }
                 }
             } catch (err) {

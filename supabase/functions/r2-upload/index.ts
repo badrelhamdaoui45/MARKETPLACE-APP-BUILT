@@ -141,13 +141,55 @@ serve(async (req) => {
             );
         }
 
-        // 2. Validate request body
+        // 2. Validate request body & verify creator/admin role + album ownership
         const { key, contentType } = await req.json();
-        if (!key || typeof key !== "string" || key.includes("..") || key.startsWith("/")) {
+        if (!key || typeof key !== "string" || key.includes("..") || key.startsWith("/") || key.includes("\\")) {
             return new Response(
                 JSON.stringify({ error: "Invalid object key" }),
                 { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
             );
+        }
+
+        const safeContentType = typeof contentType === "string" && contentType.startsWith("image/")
+            ? contentType
+            : "image/jpeg";
+
+        const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+        const serviceClient = createClient(supabaseUrl, supabaseServiceKey, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+
+        const { data: callerProfile } = await serviceClient
+            .from("profiles")
+            .select("role")
+            .eq("id", user.id)
+            .maybeSingle();
+
+        if (!callerProfile || !["creator", "admin"].includes(callerProfile.role)) {
+            return new Response(
+                JSON.stringify({ error: "Forbidden: Creator or Admin account required to upload photos." }),
+                { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
+
+        // Verify ownership for <albumId>/<filename> uploads (admins bypass ownership)
+        const keySegments = key.split("/");
+        const targetAlbumId = keySegments[0];
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetAlbumId);
+
+        if (callerProfile.role !== "admin" && isUuid) {
+            const { data: album } = await serviceClient
+                .from("albums")
+                .select("photographer_id")
+                .eq("id", targetAlbumId)
+                .maybeSingle();
+
+            if (!album || album.photographer_id !== user.id) {
+                return new Response(
+                    JSON.stringify({ error: "Forbidden: You do not own this album." }),
+                    { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+                );
+            }
         }
 
         // 3. Read R2 secrets
@@ -182,7 +224,7 @@ serve(async (req) => {
             JSON.stringify({
                 uploadUrl,
                 publicUrl,
-                contentType: contentType || "image/jpeg",
+                contentType: safeContentType,
             }),
             { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );

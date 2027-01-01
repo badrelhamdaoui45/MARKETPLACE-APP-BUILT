@@ -141,7 +141,9 @@ const BlogPost = () => {
                         </div>
                     )}
 
-                    <div className="post-rich-text" dangerouslySetInnerHTML={{ __html: post.content.replace(/\n/g, '<br/>') }} />
+                    <div className="post-rich-text" style={{ whiteSpace: 'pre-line' }}>
+                        {post.content}
+                    </div>
                 </div>
             </div>
 

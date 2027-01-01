@@ -46,7 +46,7 @@ serve(async (req) => {
             )
         }
 
-        const isPublicAction = ['create-checkout-session', 'get-download-urls', 'get-bank-details'].includes(action)
+        const isPublicAction = ['create-checkout-session', 'verify-checkout-session', 'get-download-urls', 'get-bank-details'].includes(action)
 
         if (!authHeader && !isPublicAction) {
             return new Response(JSON.stringify({ error: 'Missing Authorization header' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -132,6 +132,19 @@ serve(async (req) => {
         switch (action) {
             case 'create-connected-account': {
                 const { userId, country, phone } = payload
+
+                if (!user) {
+                    return new Response(JSON.stringify({ error: 'Unauthorized: Please sign in first.' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+                }
+                const { data: callerProfile } = await serviceClient
+                    .from('profiles')
+                    .select('role')
+                    .eq('id', user.id)
+                    .maybeSingle()
+
+                if (userId !== user.id && callerProfile?.role !== 'admin') {
+                    return new Response(JSON.stringify({ error: 'Forbidden: Cannot create Stripe account for another user.' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+                }
 
                 const capabilities: any = {
                     transfers: { requested: true },
@@ -331,12 +344,108 @@ serve(async (req) => {
                 const { photographerId } = payload
                 const { data: details, error: dError } = await serviceClient
                     .from('photographer_private_data')
-                    .select('stripe_enabled, bank_details, bank_transfer_enabled, bank_name, account_holder, bank_code, account_number, rib, bank_accounts')
+                    .select('stripe_account_id, stripe_enabled, bank_details, bank_transfer_enabled, bank_name, account_holder, bank_code, account_number, rib, bank_accounts')
                     .eq('id', photographerId)
                     .maybeSingle()
 
                 if (dError) throw new Error('Error fetching bank details: ' + dError.message)
-                result = details || { stripe_enabled: true, bank_transfer_enabled: false, bank_accounts: [] }
+                if (details) {
+                    const { stripe_account_id, ...publicDetails } = details
+                    result = {
+                        ...publicDetails,
+                        stripe_connected: Boolean(stripe_account_id),
+                    }
+                } else {
+                    result = { stripe_connected: false, stripe_enabled: false, bank_transfer_enabled: false, bank_accounts: [] }
+                }
+                break
+            }
+
+            case 'verify-checkout-session': {
+                const { sessionId, albumId, photographerId, photoIds } = payload
+                if (!sessionId || typeof sessionId !== 'string') {
+                    throw new Error('sessionId is required')
+                }
+
+                // 1. Idempotency check: return existing transaction if already recorded
+                const { data: existingTx } = await serviceClient
+                    .from('transactions')
+                    .select('id, order_number, status, amount, currency')
+                    .eq('stripe_payment_intent_id', sessionId)
+                    .maybeSingle()
+
+                if (existingTx) {
+                    result = { transaction: existingTx, alreadyExists: true }
+                    break
+                }
+
+                // 2. Verify directly with Stripe (never trust client-supplied amount/status)
+                const session = await stripe.checkout.sessions.retrieve(sessionId)
+                if (!session || session.payment_status !== 'paid') {
+                    return new Response(
+                        JSON.stringify({ error: `Payment not completed (status: ${session?.payment_status || 'unknown'})` }),
+                        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                    )
+                }
+
+                const verifiedAmount = (Number(session.amount_total) || 0) / 100
+                const verifiedCurrency = String(session.currency || 'USD').toUpperCase()
+                const resolvedAlbumId = session.metadata?.album_id || albumId
+                const resolvedPhotographerId = session.metadata?.photographer_id || photographerId
+                let resolvedPhotoIds: string[] | null = null
+
+                if (session.metadata?.photo_ids) {
+                    try {
+                        resolvedPhotoIds = JSON.parse(session.metadata.photo_ids)
+                    } catch {
+                        resolvedPhotoIds = null
+                    }
+                } else if (Array.isArray(photoIds) && photoIds.length > 0) {
+                    resolvedPhotoIds = photoIds
+                }
+
+                // 3. Calculate commission server-side using creator's plan / custom override
+                let commissionPercent = 15.0
+                if (resolvedPhotographerId) {
+                    const { data: proProfile } = await serviceClient
+                        .from('profiles')
+                        .select('custom_commission_percent, pricing_plans(commission_percent)')
+                        .eq('id', resolvedPhotographerId)
+                        .maybeSingle()
+
+                    if (proProfile?.custom_commission_percent !== null && proProfile?.custom_commission_percent !== undefined) {
+                        commissionPercent = Number(proProfile.custom_commission_percent)
+                    } else if ((proProfile as any)?.pricing_plans?.commission_percent !== undefined) {
+                        commissionPercent = Number((proProfile as any).pricing_plans.commission_percent)
+                    }
+                }
+
+                const commissionAmount = verifiedAmount * (commissionPercent / 100)
+                const now = new Date()
+                const orderNumber = `RC-${now.getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+                const buyerEmail = session.customer_details?.email || session.customer_email || user?.email || null
+
+                const { data: insertedTx, error: insertErr } = await serviceClient
+                    .from('transactions')
+                    .insert({
+                        order_number: orderNumber,
+                        buyer_id: user?.id || null,
+                        buyer_email: buyerEmail,
+                        photographer_id: resolvedPhotographerId,
+                        album_id: resolvedAlbumId,
+                        amount: verifiedAmount,
+                        commission_amount: commissionAmount,
+                        stripe_payment_intent_id: sessionId,
+                        status: 'paid',
+                        payment_method: 'stripe',
+                        unlocked_photo_ids: resolvedPhotoIds,
+                        currency: verifiedCurrency,
+                    })
+                    .select('id, order_number, status, amount, currency')
+                    .single()
+
+                if (insertErr) throw new Error('Failed to record verified transaction: ' + insertErr.message)
+                result = { transaction: insertedTx, alreadyExists: false }
                 break
             }
 

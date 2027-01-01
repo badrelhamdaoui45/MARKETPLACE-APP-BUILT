@@ -35,7 +35,7 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
 
     const effectivelyFree = isFree || parseFloat(totalAmount) === 0;
     const isLoggedWithPhone = !!(user && !user.email && !profile?.email);
-    const isStripeEnabled = photographerSettings ? photographerSettings.stripe_enabled !== false : true;
+    const isStripeEnabled = Boolean(photographerSettings?.stripe_connected && photographerSettings?.stripe_enabled !== false);
     const isBankTransferEnabled = Boolean(photographerSettings?.bank_transfer_enabled);
     const hasAnyPaymentMethod = isStripeEnabled || isBankTransferEnabled;
 
@@ -66,7 +66,7 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
 
             // Auto-select an enabled payment method when settings load
             if (data) {
-                const stripeOn = data.stripe_enabled !== false;
+                const stripeOn = Boolean(data.stripe_connected && data.stripe_enabled !== false);
                 const bankOn = Boolean(data.bank_transfer_enabled);
                 setPaymentMethod((prev) => {
                     if (prev === 'free') return prev;
@@ -372,8 +372,8 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                                     >
                                         <div className="option-icon"><CreditCard size={24} /></div>
                                         <div className="option-text">
-                                            <h4>Credit Card</h4>
-                                            <p>Secure payment via Stripe</p>
+                                            <h4>Visa / Credit Card</h4>
+                                            <p>{t('checkout_secure_stripe') || 'Payment by Visa or Credit Card'}</p>
                                         </div>
                                         <div className="option-check">{paymentMethod === 'stripe' && <CheckCircle size={20} />}</div>
                                     </div>

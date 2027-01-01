@@ -381,9 +381,9 @@ const PhotographerDashboard = () => {
                                                     <Button className="w-full action-btn">{t('edit')}</Button>
                                                 </Link>
                                                 <Button
-                                                    variant="outline"
+                                                    variant="orange"
                                                     onClick={() => handleShare(album)}
-                                                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', padding: '0 1rem' }}
+                                                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', padding: '0 1rem', background: '#F5A623', color: '#0A162B', border: 'none', fontWeight: 700 }}
                                                     title={t('share')}
                                                 >
                                                     <Share2 size={16} />

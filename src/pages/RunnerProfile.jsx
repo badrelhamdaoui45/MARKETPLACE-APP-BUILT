@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import Button from '../components/ui/Button';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { calculateCommission } from '../config/platform';
-import { ShoppingBag, Camera, Download, Check, Landmark, Copy, Upload, MessageSquare, Image as ImageIcon, Loader } from 'lucide-react';
+import { ShoppingBag, Camera, Download, Check, Landmark, Copy, Upload, MessageSquare, Image as ImageIcon, Loader, X } from 'lucide-react';
 import Toast from '../components/ui/Toast';
 import { getBankLogoUrl } from '../utils/banks';
 import { formatPrice } from '../utils/currencies';
@@ -48,7 +48,6 @@ const BankDetails = ({ photogId }) => {
 
     return (
         <div className="pending-bank-details">
-            <p className="details-intro">{t('runner_transfer_details') || 'Please make the transfer to the following details:'}</p>
             {details.bank_accounts && details.bank_accounts.length > 0 ? (
                 <div className="bank-accounts-selection">
                     <div className="bank-accounts-dropdown-container" style={{ marginBottom: '1.5rem' }}>
@@ -274,6 +273,7 @@ const RunnerProfile = () => {
     const navigate = useNavigate();
     const [toast, setToast] = useState(null);
     const [copiedOrder, setCopiedOrder] = useState(null);
+    const [previewImage, setPreviewImage] = useState(null);
 
     // Ref to prevent double insertion on React Strict Mode
     const processedRef = useRef(false);
@@ -570,11 +570,6 @@ const RunnerProfile = () => {
 
                             {tx.status === 'manual_pending' && (
                                 <div className="pending-preview-section">
-                                    <div className="pending-header">
-                                        <p className="pending-message">
-                                            {t('runner_waiting_payment') || '⌛ Waiting for photographer to check payment status. Your photos will be revealed once confirmed.'}
-                                        </p>
-                                    </div>
                                     {tx.albums?.profiles && tx.status === 'manual_pending' && (
                                         <BankDetails photogId={tx.albums.photographer_id} />
                                     )}
@@ -625,10 +620,17 @@ const RunnerProfile = () => {
                                     {tx.photoPreviews?.length > 0 && (
                                         <div className="photo-previews-grid">
                                             {tx.photoPreviews.map((p, idx) => (
-                                                <div key={idx} className="preview-item">
+                                                <button
+                                                    key={idx}
+                                                    type="button"
+                                                    className="preview-item"
+                                                    onClick={() => setPreviewImage(p.watermarked_url)}
+                                                    style={{ cursor: 'pointer', padding: 0, border: 'none', background: 'transparent' }}
+                                                    title="Click to view photo"
+                                                >
                                                     <img src={p.watermarked_url} alt="preview" />
                                                     <div className="watermark-overlay">PREVIEW</div>
-                                                </div>
+                                                </button>
                                             ))}
                                             {tx.unlocked_photo_ids?.length > 4 && (
                                                 <div className="preview-more">
@@ -668,6 +670,57 @@ const RunnerProfile = () => {
                 </div>
             )
             }
+
+            {previewImage && (
+                <div
+                    onClick={() => setPreviewImage(null)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(10, 22, 43, 0.88)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 9999,
+                        padding: '1.5rem'
+                    }}
+                >
+                    <button
+                        type="button"
+                        onClick={() => setPreviewImage(null)}
+                        aria-label="Close preview"
+                        style={{
+                            position: 'absolute',
+                            top: '1.25rem',
+                            right: '1.25rem',
+                            width: '40px',
+                            height: '40px',
+                            borderRadius: '50%',
+                            border: 'none',
+                            background: 'rgba(255, 255, 255, 0.15)',
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        <X size={22} />
+                    </button>
+                    <img
+                        src={previewImage}
+                        alt="Purchased photo preview"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            maxWidth: '92vw',
+                            maxHeight: '88vh',
+                            objectFit: 'contain',
+                            borderRadius: '8px',
+                            boxShadow: '0 20px 60px rgba(0, 0, 0, 0.5)'
+                        }}
+                    />
+                </div>
+            )}
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 

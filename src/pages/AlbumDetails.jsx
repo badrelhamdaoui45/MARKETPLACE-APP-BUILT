@@ -1414,7 +1414,7 @@ const AlbumDetails = () => {
                             {photos.length > visiblePhotosCount && (
                                 <div className="load-more-container">
                                     <Button
-                                        variant="outline"
+                                        variant="orange"
                                         onClick={() => setVisiblePhotosCount(prev => prev + 24)}
                                         className="load-more-btn"
                                     >
@@ -2873,19 +2873,20 @@ const AlbumDetails = () => {
 
                 .load-more-btn {
                     padding: 0.75rem 2.5rem !important;
-                    font-size: 0.95rem !important;
-                    font-weight: 600 !important;
+                    font-size: 0.9rem !important;
+                    font-weight: 800 !important;
+                    text-transform: uppercase !important;
+                    letter-spacing: 0.04em !important;
                     border-radius: var(--radius-md) !important;
                     transition: all 0.2s ease !important;
-                    background: transparent !important;
-                    border: 1px solid var(--border-subtle) !important;
-                    color: var(--text-secondary) !important;
+                    background: #F5A623 !important;
+                    border: none !important;
+                    color: #0A162B !important;
                 }
 
                 .load-more-btn:hover {
-                    background: var(--bg-tertiary) !important;
-                    border-color: var(--text-tertiary) !important;
-                    color: var(--text-primary) !important;
+                    background: #D98C10 !important;
+                    color: #ffffff !important;
                     transform: translateY(-1px);
                 }
 

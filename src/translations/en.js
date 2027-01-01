@@ -280,7 +280,7 @@ export const en = {
     "checkout_choose_payment": "Choose Payment Method",
     "checkout_select_pay": "Select how you would like to pay for your photos.",
     "checkout_credit_card": "Credit Card",
-    "checkout_secure_stripe": "Secure payment via Stripe",
+    "checkout_secure_stripe": "Payment by Visa or Credit Card",
     "checkout_direct_payment": "Direct payment to photographer",
     "checkout_total_pay": "Total to pay:",
     "checkout_confirm_card": "Confirm Card",
@@ -323,7 +323,7 @@ export const en = {
     "pub_or": "OR",
     "pub_claim_free": "CLAIM EVERYTHING FOR FREE",
     "pub_claim_free_desc": "Access all photos without paying.",
-    "pub_secure_payment": "Secure payment via Stripe",
+    "pub_secure_payment": "Payment by Visa or Credit Card",
     "pub_loading": "Loading...",
 
     // Cart
@@ -344,6 +344,13 @@ export const en = {
     "runner_download_all": "Download All",
     "runner_order_number": "Order",
     "runner_purchased_on": "Purchased on",
+    "runner_transfer_details": "Please make the transfer to the following details:",
+    "runner_waiting_payment": "Waiting for creator to confirm payment. Your photos will be unlocked once approved.",
+    "bank_name": "Bank Name",
+    "account_holder": "Account Holder",
+    "bank_code": "Bank Code / Sort Code",
+    "account_number": "Account Number",
+    "rib": "RIB / IBAN",
 
     // Login / Register
     "auth_login_title": "Welcome Back",
