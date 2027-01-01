@@ -123,24 +123,28 @@ const Albums = () => {
                                         </div>
                                     )}
                                 </div>
-                                <div className="album-card-content">
+                                <div className="album-card-content" style={{ paddingBottom: '0.5rem' }}>
                                     <h3 className="album-card-title">{album.title}</h3>
-                                    <div className="album-card-photographer">
-                                        <div className="photographer-logo-mini">
-                                            {album.profiles?.logo_url ? (
-                                                <img
-                                                    src={album.profiles.logo_url}
-                                                    alt="Photographer Logo"
-                                                    style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '4px' }}
-                                                />
-                                            ) : (
-                                                <User size={14} />
-                                            )}
-                                        </div>
-                                        <div className="photographer-name-text">
-                                            {album.profiles?.full_name || 'Photographer'}
-                                        </div>
-                                    </div>
+                                </div>
+                            </Link>
+                            <Link
+                                to={`/photographer/${encodeURIComponent(album.profiles?.full_name || album.photographer_id || 'creator')}`}
+                                className="album-card-photographer album-card-creator-link"
+                                style={{ padding: '0 1rem 1rem 1rem', textDecoration: 'none', color: 'inherit' }}
+                            >
+                                <div className="photographer-logo-mini">
+                                    {album.profiles?.logo_url ? (
+                                        <img
+                                            src={album.profiles.logo_url}
+                                            alt="Creator Logo"
+                                            style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '4px' }}
+                                        />
+                                    ) : (
+                                        <User size={14} />
+                                    )}
+                                </div>
+                                <div className="photographer-name-text">
+                                    {album.profiles?.full_name || 'Creator'}
                                 </div>
                             </Link>
                         </div>

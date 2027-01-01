@@ -106,27 +106,44 @@ const PhotographerProfile = () => {
 
             let photographerData = null;
 
+            // 1. Find matching profile(s)
             if (isUuid) {
-                // Try fetching by ID first if it looks like a UUID
                 const { data } = await supabase
                     .from('profiles')
                     .select('*')
                     .eq('id', decodedParam)
-                    .eq('role', 'creator')
-                    .single();
+                    .maybeSingle();
                 photographerData = data;
             }
 
-            // If not found by ID or not a UUID, try by name
             if (!photographerData) {
-                const { data, error } = await supabase
+                const normalized = decodedParam.trim().replace(/-/g, ' ');
+                const { data: candidates, error: candErr } = await supabase
                     .from('profiles')
                     .select('*')
-                    .ilike('full_name', decodedParam) // Use ilike for case-insensitive
-                    .eq('role', 'creator')
-                    .single();
+                    .ilike('full_name', normalized);
 
-                if (!error) photographerData = data;
+                if (!candErr && candidates && candidates.length > 0) {
+                    // Prefer a creator/admin profile that actually owns published albums
+                    if (candidates.length === 1) {
+                        photographerData = candidates[0];
+                    } else {
+                        const candidateIds = candidates.map(c => c.id);
+                        const { data: albumOwners } = await supabase
+                            .from('albums')
+                            .select('photographer_id')
+                            .in('photographer_id', candidateIds)
+                            .eq('is_published', true);
+
+                        const ownerSet = new Set((albumOwners || []).map(a => a.photographer_id));
+                        photographerData =
+                            candidates.find(c => ownerSet.has(c.id) && c.role === 'creator') ||
+                            candidates.find(c => ownerSet.has(c.id)) ||
+                            candidates.find(c => c.role === 'creator') ||
+                            candidates.find(c => c.role === 'admin') ||
+                            candidates[0];
+                    }
+                }
             }
 
             if (!photographerData) {
@@ -204,10 +221,10 @@ const PhotographerProfile = () => {
                     <div style={{ width: '80px', height: '80px', background: '#fee2e2', color: '#ef4444', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
                         <Camera size={40} />
                     </div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800', marginBottom: '1rem' }}>Photographer not found</h2>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800', marginBottom: '1rem' }}>Creator not found</h2>
                     <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>The profile you are looking for might have been moved or renamed.</p>
                     <Link to="/albums">
-                        <Button variant="primary" style={{ width: '100%' }}>Explore Marketplace</Button>
+                        <Button variant="orange" style={{ width: '100%', background: '#F5A623', color: '#0A162B', border: 'none', fontWeight: 800 }}>Explore Marketplace</Button>
                     </Link>
                 </div>
             </div>
