@@ -275,6 +275,25 @@ const RunnerProfile = () => {
     const [copiedOrder, setCopiedOrder] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
 
+    // Helper: turn a stored payment-proofs path (or legacy public URL) into a signed URL
+    const getProofSignedUrl = async (proofUrlOrPath) => {
+        if (!proofUrlOrPath) return null;
+        try {
+            let objectPath = proofUrlOrPath;
+            const marker = '/payment-proofs/';
+            if (proofUrlOrPath.includes(marker)) {
+                objectPath = decodeURIComponent(proofUrlOrPath.split(marker)[1].split('?')[0]);
+            }
+            const { data, error } = await supabase.storage
+                .from('payment-proofs')
+                .createSignedUrl(objectPath, 3600);
+            if (!error && data?.signedUrl) return data.signedUrl;
+        } catch (err) {
+            console.warn('Could not sign payment proof URL:', err);
+        }
+        return proofUrlOrPath;
+    };
+
     // Ref to prevent double insertion on React Strict Mode
     const processedRef = useRef(false);
 
@@ -308,8 +327,9 @@ const RunnerProfile = () => {
                 const allPurchases = [...userPurchases, ...guestPurchases, ...txIdPurchases];
                 const uniquePurchases = Array.from(new Map(allPurchases.map(p => [p.id, p])).values());
 
-                // Enrich unique purchases with photos if manual_pending
+                // Enrich unique purchases with photo previews & signed payment proof URLs
                 const enrichedPurchases = await Promise.all(uniquePurchases.map(async (tx) => {
+                    let enriched = tx;
                     if (tx.status === 'manual_pending' && tx.unlocked_photo_ids?.length > 0) {
                         try {
                             const { data: photos } = await supabase
@@ -317,13 +337,16 @@ const RunnerProfile = () => {
                                 .select('watermarked_url')
                                 .in('id', tx.unlocked_photo_ids)
                                 .limit(4); // Just show a few as preview
-                            return { ...tx, photoPreviews: photos || [] };
+                            enriched = { ...enriched, photoPreviews: photos || [] };
                         } catch (e) {
                             console.error("Error fetching photo previews:", e);
-                            return tx;
                         }
                     }
-                    return tx;
+                    if (tx.payment_proof_url) {
+                        const signedProofUrl = await getProofSignedUrl(tx.payment_proof_url);
+                        enriched = { ...enriched, payment_proof_signed_url: signedProofUrl };
+                    }
+                    return enriched;
                 }));
 
                 // Sort by date
@@ -472,20 +495,21 @@ const RunnerProfile = () => {
 
             if (uploadError) throw uploadError;
 
-            const { data: { publicUrl } } = supabase.storage
-                .from('payment-proofs')
-                .getPublicUrl(filePath);
-
+            // Store the private object path (not a public URL)
             const { error: updateError } = await supabase
                 .from('transactions')
-                .update({ payment_proof_url: publicUrl })
+                .update({ payment_proof_url: filePath })
                 .eq('id', transactionId);
 
             if (updateError) throw updateError;
 
+            const signedProofUrl = await getProofSignedUrl(filePath);
+
             // Update local state
             setPurchases(prev => prev.map(p =>
-                p.id === transactionId ? { ...p, payment_proof_url: publicUrl } : p
+                p.id === transactionId
+                    ? { ...p, payment_proof_url: filePath, payment_proof_signed_url: signedProofUrl }
+                    : p
             ));
 
             setToast({ message: 'Payment proof sent successfully!', type: 'success' });
@@ -591,7 +615,7 @@ const RunnerProfile = () => {
                                                     <Check size={14} className="check-icon" />
                                                     <span>{t('runner_proof_sent') || 'Payment proof sent'}</span>
                                                 </div>
-                                                <a href={tx.payment_proof_url} target="_blank" rel="noopener noreferrer" className="view-proof-link">
+                                                <a href={tx.payment_proof_signed_url || tx.payment_proof_url} target="_blank" rel="noopener noreferrer" className="view-proof-link">
                                                     <ImageIcon size={14} />
                                                     {t('runner_view_proof') || 'Voir mon justificatif'}
                                                 </a>

@@ -24,7 +24,36 @@ const PhotographerDashboard = () => {
     const [toast, setToast] = useState(null);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [inspectingTx, setInspectingTx] = useState(null);
+    const [inspectingProofUrl, setInspectingProofUrl] = useState(null);
     const [photogMsg, setPhotogMsg] = useState('');
+
+    useEffect(() => {
+        let active = true;
+        const loadProofUrl = async () => {
+            const raw = inspectingTx?.payment_proof_url;
+            if (!raw) {
+                if (active) setInspectingProofUrl(null);
+                return;
+            }
+            try {
+                let objectPath = raw;
+                const marker = '/payment-proofs/';
+                if (raw.includes(marker)) {
+                    objectPath = decodeURIComponent(raw.split(marker)[1].split('?')[0]);
+                }
+                const { data, error } = await supabase.storage
+                    .from('payment-proofs')
+                    .createSignedUrl(objectPath, 3600);
+                if (active) {
+                    setInspectingProofUrl(!error && data?.signedUrl ? data.signedUrl : raw);
+                }
+            } catch {
+                if (active) setInspectingProofUrl(raw);
+            }
+        };
+        loadProofUrl();
+        return () => { active = false; };
+    }, [inspectingTx]);
     const [savingMsg, setSavingMsg] = useState(false);
 
     // Share Modal State
@@ -785,10 +814,14 @@ const PhotographerDashboard = () => {
                                 <label className="section-label">Payment Proof (Screenshot)</label>
                                 {inspectingTx.payment_proof_url ? (
                                     <div className="proof-image-container">
-                                        <img src={inspectingTx.payment_proof_url} alt="Proof of Payment" />
-                                        <a href={inspectingTx.payment_proof_url} target="_blank" rel="noopener noreferrer" className="zoom-btn">
-                                            <Eye size={16} /> Open full size
-                                        </a>
+                                        {inspectingProofUrl && (
+                                            <>
+                                                <img src={inspectingProofUrl} alt="Proof of Payment" />
+                                                <a href={inspectingProofUrl} target="_blank" rel="noopener noreferrer" className="zoom-btn">
+                                                    <Eye size={16} /> Open full size
+                                                </a>
+                                            </>
+                                        )}
                                     </div>
                                 ) : (
                                     <div className="no-proof-state">

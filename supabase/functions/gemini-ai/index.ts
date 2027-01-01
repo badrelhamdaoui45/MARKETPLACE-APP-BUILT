@@ -2,23 +2,91 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { encode } from "https://deno.land/std@0.168.0/encoding/base64.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.38.4'
 
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+const ALLOWED_ORIGINS = [
+    'https://www.runcaptures.com',
+    'https://runcaptures.com',
+    'https://marketplace-app-built.vercel.app',
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'http://localhost:5175',
+]
+
+function getCorsHeaders(req: Request) {
+    const origin = req.headers.get('Origin') || ''
+    const allowOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+    return {
+        'Access-Control-Allow-Origin': allowOrigin,
+        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Vary': 'Origin',
+    }
+}
+
+function isAllowedImageUrl(rawUrl: string): boolean {
+    try {
+        const parsed = new URL(rawUrl)
+        if (parsed.protocol !== 'https:') return false
+        const host = parsed.hostname.toLowerCase()
+        return (
+            host.endsWith('.r2.dev') ||
+            host.endsWith('.supabase.co') ||
+            host === 'www.runcaptures.com' ||
+            host === 'runcaptures.com' ||
+            host.endsWith('.runcaptures.com') ||
+            host === 'marketplace-app-built.vercel.app'
+        )
+    } catch {
+        return false
+    }
 }
 
 serve(async (req) => {
+    const corsHeaders = getCorsHeaders(req)
+
     // Handle CORS
     if (req.method === 'OPTIONS') {
         return new Response('ok', { headers: corsHeaders })
     }
 
     try {
-        const { action, payload } = await req.json()
+        // Explicit JWT + creator/admin role verification
+        const authHeader = req.headers.get('Authorization')
+        if (!authHeader) {
+            return new Response(
+                JSON.stringify({ error: 'Missing Authorization header' }),
+                { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
+            )
+        }
 
-        // Authentication is handled at the gateway level via verify_jwt: true
-        // We can still extract the user if needed, but for now we'll just proceed
-        // to ensure the function is accessible to authenticated users.
+        const serviceClient = createClient(
+            Deno.env.get('SUPABASE_URL') ?? '',
+            Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+            { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
+        )
+
+        const token = authHeader.replace(/^Bearer\s+/i, '')
+        const { data: { user }, error: authError } = await serviceClient.auth.getUser(token)
+        if (authError || !user) {
+            return new Response(
+                JSON.stringify({ error: 'Unauthorized: invalid or expired session' }),
+                { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
+            )
+        }
+
+        const { data: callerProfile } = await serviceClient
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle()
+
+        if (!callerProfile || !['creator', 'admin'].includes(callerProfile.role)) {
+            return new Response(
+                JSON.stringify({ error: 'Forbidden: Creator or Admin role required' }),
+                { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 }
+            )
+        }
+
+        const { action, payload } = await req.json()
 
         const geminiKey = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('OPENROUTER_API_KEY')
 
@@ -89,8 +157,11 @@ serve(async (req) => {
             throw lastError || new Error("Gemini API call failed all models and retries");
         };
 
-        // Helper function to fetch and convert image to base64
+        // Helper function to fetch and convert image to base64 (with SSRF allowlist)
         const urlToBase64 = async (url: string) => {
+            if (!isAllowedImageUrl(url)) {
+                throw new Error('Blocked disallowed image URL host')
+            }
             const response = await fetch(url);
             if (!response.ok) throw new Error(`Failed to fetch image: ${response.statusText}`);
             const buffer = await response.arrayBuffer();
