@@ -31,6 +31,9 @@ const AdminDashboard = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [salesFilter, setSalesFilter] = useState('all'); // 'all', 'with-sales', 'no-sales'
     const [sortBy, setSortBy] = useState('name'); // 'name', 'revenue-desc', 'revenue-asc'
+    const [orderStatusFilter, setOrderStatusFilter] = useState('all'); // 'all', 'paid', 'manual_pending', 'proof_sent', 'no_proof'
+    const [orderMethodFilter, setOrderMethodFilter] = useState('all'); // 'all', 'stripe', 'bank_transfer', 'free'
+    const [orderSearch, setOrderSearch] = useState('');
 
     // Blog State
     const [blogPosts, setBlogPosts] = useState([]);
@@ -200,15 +203,15 @@ const AdminDashboard = () => {
                 const activePlan = plansData?.find(pl => pl.id === p.plan_id);
 
                 const myAlbs = albs.filter(a => a.photographer_id === p.id);
-                const mySales = txs.filter(t => t.photographer_id === p.id);
-                const totalSalesAmount = mySales.reduce((sum, t) => sum + Number(t.amount), 0);
-                const totalCommission = mySales.reduce((sum, t) => sum + Number(t.commission_amount), 0);
+                const myPaidSales = txs.filter(t => t.photographer_id === p.id && t.status === 'paid');
+                const totalSalesAmount = myPaidSales.reduce((sum, t) => sum + Number(t.amount), 0);
+                const totalCommission = myPaidSales.reduce((sum, t) => sum + Number(t.commission_amount), 0);
 
                 return {
                     ...flattenedPros,
                     planName: activePlan ? activePlan.name : 'Free',
                     albumCount: myAlbs.length,
-                    salesCount: mySales.length,
+                    salesCount: myPaidSales.length,
                     totalRevenue: totalSalesAmount,
                     platformFees: totalCommission,
                     netEarnings: totalSalesAmount - totalCommission
@@ -617,12 +620,24 @@ const AdminDashboard = () => {
         return filtered;
     }, [transactions, dateFilter]);
 
-    // Chart Data Processing
+    // Chart Data Processing — ONLY count confirmed (paid) transactions
+    const paidFilteredTransactions = useMemo(
+        () => filteredTransactions.filter(tx => tx.status === 'paid'),
+        [filteredTransactions]
+    );
+
+    const pendingFilteredVolume = useMemo(
+        () => filteredTransactions
+            .filter(tx => tx.status !== 'paid')
+            .reduce((sum, tx) => sum + Number(tx.amount || 0), 0),
+        [filteredTransactions]
+    );
+
     const chartData = useMemo(() => {
-        if (!filteredTransactions.length) return [];
+        if (!paidFilteredTransactions.length) return [];
 
         // Group by date
-        const grouped = filteredTransactions.reduce((acc, tx) => {
+        const grouped = paidFilteredTransactions.reduce((acc, tx) => {
             const date = format(parseISO(tx.created_at), 'MMM dd');
             if (!acc[date]) {
                 acc[date] = { date, sales: 0, commission: 0 };
@@ -633,7 +648,31 @@ const AdminDashboard = () => {
         }, {});
 
         return Object.values(grouped).sort((a, b) => new Date(a.date) - new Date(b.date));
-    }, [filteredTransactions]);
+    }, [paidFilteredTransactions]);
+
+    // Filter Orders table by status, proof, payment method, and search
+    const filteredOrders = useMemo(() => {
+        const q = orderSearch.trim().toLowerCase();
+        return [...filteredTransactions]
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+            .filter(tx => {
+                if (orderStatusFilter === 'paid' && tx.status !== 'paid') return false;
+                if (orderStatusFilter === 'manual_pending' && tx.status !== 'manual_pending') return false;
+                if (orderStatusFilter === 'proof_sent' && !(tx.status === 'manual_pending' && tx.payment_proof_url)) return false;
+                if (orderStatusFilter === 'no_proof' && !(tx.status === 'manual_pending' && !tx.payment_proof_url)) return false;
+
+                const method = (tx.payment_method || (tx.stripe_payment_intent_id ? 'stripe' : 'bank_transfer')).toLowerCase();
+                if (orderMethodFilter !== 'all' && method !== orderMethodFilter) return false;
+
+                if (q) {
+                    const creatorName = (photographers.find(p => p.id === tx.photographer_id)?.full_name || '').toLowerCase();
+                    const albumTitle = (albums.find(a => a.id === tx.album_id)?.title || '').toLowerCase();
+                    const haystack = `${tx.order_number || ''} ${tx.buyer_email || ''} ${creatorName} ${albumTitle}`.toLowerCase();
+                    if (!haystack.includes(q)) return false;
+                }
+                return true;
+            });
+    }, [filteredTransactions, orderStatusFilter, orderMethodFilter, orderSearch, photographers, albums]);
 
     const handleApprovalUpdate = async (photographerId, status) => {
         const isApproved = status === 'approved';
@@ -697,8 +736,8 @@ const AdminDashboard = () => {
 
     if (loading) return <SkeletonPage />;
 
-    const totalPlatformRevenue = filteredTransactions.reduce((sum, t) => sum + Number(t.commission_amount), 0);
-    const totalSalesVolume = filteredTransactions.reduce((sum, t) => sum + Number(t.amount), 0);
+    const totalPlatformRevenue = paidFilteredTransactions.reduce((sum, t) => sum + Number(t.commission_amount), 0);
+    const totalSalesVolume = paidFilteredTransactions.reduce((sum, t) => sum + Number(t.amount), 0);
 
     return (
         <div className="admin-container">
@@ -784,8 +823,13 @@ const AdminDashboard = () => {
                         <div className="stat-card">
                             <div className="stat-icon revenue"><DollarSign size={20} /></div>
                             <div className="stat-info">
-                                <span className="stat-label">Total Volume</span>
+                                <span className="stat-label">Confirmed Volume</span>
                                 <h2 className="stat-value">${totalSalesVolume.toLocaleString()}</h2>
+                                {pendingFilteredVolume > 0 && (
+                                    <span style={{ fontSize: '0.72rem', color: '#c2410c', fontWeight: 700 }}>
+                                        +${pendingFilteredVolume.toLocaleString()} pending (unconfirmed)
+                                    </span>
+                                )}
                             </div>
                         </div>
                         <div className="stat-card">
@@ -798,7 +842,7 @@ const AdminDashboard = () => {
                         <div className="stat-card">
                             <div className="stat-icon members"><Users size={20} /></div>
                             <div className="stat-info">
-                                <span className="stat-label">Photographers</span>
+                                <span className="stat-label">Creators</span>
                                 <h2 className="stat-value">{photographers.length}</h2>
                             </div>
                         </div>
@@ -870,6 +914,158 @@ const AdminDashboard = () => {
                                     </AreaChart>
                                 </ResponsiveContainer>
                             </div>
+                        </div>
+                    </div>
+
+                    {/* Orders & Payments Tracker with Filters */}
+                    <div className="table-section" style={{ marginBottom: '2rem' }}>
+                        <div className="table-header photographers-table-header">
+                            <div className="table-title-group">
+                                <h2 className="table-title">Orders &amp; Payments</h2>
+                                <span className="results-count">{filteredOrders.length} orders</span>
+                            </div>
+
+                            <div className="table-controls" style={{ flexWrap: 'wrap' }}>
+                                <div className="search-box-admin">
+                                    <Search size={18} />
+                                    <input
+                                        type="text"
+                                        placeholder="Order #, email, creator, album..."
+                                        value={orderSearch}
+                                        onChange={(e) => setOrderSearch(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="filter-select-group">
+                                    <Filter size={16} />
+                                    <select
+                                        value={orderStatusFilter}
+                                        onChange={(e) => setOrderStatusFilter(e.target.value)}
+                                    >
+                                        <option value="all">All Statuses</option>
+                                        <option value="paid">Confirmed (Paid)</option>
+                                        <option value="manual_pending">Pending Approval</option>
+                                        <option value="proof_sent">Pending — Proof Sent</option>
+                                        <option value="no_proof">Pending — No Proof Yet</option>
+                                    </select>
+                                </div>
+
+                                <div className="filter-select-group">
+                                    <CreditCard size={16} />
+                                    <select
+                                        value={orderMethodFilter}
+                                        onChange={(e) => setOrderMethodFilter(e.target.value)}
+                                    >
+                                        <option value="all">All Methods</option>
+                                        <option value="stripe">Card (Stripe)</option>
+                                        <option value="bank_transfer">Bank Transfer</option>
+                                        <option value="free">Free</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="table-wrapper">
+                            <table className="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>ORDER #</th>
+                                        <th>DATE</th>
+                                        <th>ALBUM / CREATOR</th>
+                                        <th>BUYER</th>
+                                        <th>METHOD</th>
+                                        <th>PROOF</th>
+                                        <th>STATUS</th>
+                                        <th>AMOUNT</th>
+                                        <th>FEE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredOrders.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="9" className="empty-results">
+                                                No orders match your filters.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredOrders.map(tx => {
+                                            const creator = photographers.find(p => p.id === tx.photographer_id);
+                                            const album = albums.find(a => a.id === tx.album_id);
+                                            const method = (tx.payment_method || (tx.stripe_payment_intent_id ? 'stripe' : 'bank_transfer')).toLowerCase();
+                                            const methodLabel = method === 'stripe' ? 'Card' : method === 'bank_transfer' ? 'Bank Transfer' : method === 'free' ? 'Free' : method;
+                                            const isPaid = tx.status === 'paid';
+                                            return (
+                                                <tr key={tx.id}>
+                                                    <td style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: '0.82rem' }}>
+                                                        {tx.order_number || tx.id.slice(0, 8).toUpperCase()}
+                                                    </td>
+                                                    <td style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                                                        {format(parseISO(tx.created_at), 'MMM dd, HH:mm')}
+                                                    </td>
+                                                    <td>
+                                                        <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
+                                                            <strong style={{ fontSize: '0.85rem', color: '#0A162B' }}>{album?.title || '—'}</strong>
+                                                            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{creator?.full_name || 'Unknown'}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td style={{ fontSize: '0.82rem', color: '#475569' }}>
+                                                        {tx.buyer_email || 'Guest'}
+                                                    </td>
+                                                    <td>
+                                                        <span style={{
+                                                            fontSize: '0.72rem',
+                                                            fontWeight: 700,
+                                                            padding: '0.2rem 0.55rem',
+                                                            borderRadius: '4px',
+                                                            background: method === 'stripe' ? '#eff6ff' : method === 'free' ? '#ecfdf5' : '#f8fafc',
+                                                            color: method === 'stripe' ? '#1d4ed8' : method === 'free' ? '#047857' : '#334155',
+                                                            border: '1px solid #e2e8f0',
+                                                            textTransform: 'uppercase'
+                                                        }}>
+                                                            {methodLabel}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        {method === 'bank_transfer' ? (
+                                                            tx.payment_proof_url ? (
+                                                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#047857', background: '#ecfdf5', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                                                                    Screenshot Sent
+                                                                </span>
+                                                            ) : (
+                                                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#9a3412', background: '#fff7ed', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                                                                    No Proof Yet
+                                                                </span>
+                                                            )
+                                                        ) : (
+                                                            <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>—</span>
+                                                        )}
+                                                    </td>
+                                                    <td>
+                                                        <span style={{
+                                                            fontSize: '0.72rem',
+                                                            fontWeight: 700,
+                                                            padding: '0.22rem 0.6rem',
+                                                            borderRadius: '4px',
+                                                            textTransform: 'uppercase',
+                                                            background: isPaid ? '#ecfdf5' : '#fff7ed',
+                                                            color: isPaid ? '#047857' : '#c2410c',
+                                                            border: `1px solid ${isPaid ? '#a7f3d0' : '#fdba74'}`
+                                                        }}>
+                                                            {isPaid ? 'Confirmed Paid' : 'Pending'}
+                                                        </span>
+                                                    </td>
+                                                    <td style={{ fontWeight: 700 }}>
+                                                        {Number(tx.amount || 0).toFixed(2)} {tx.currency || 'USD'}
+                                                    </td>
+                                                    <td style={{ color: '#047857', fontWeight: 700 }}>
+                                                        {isPaid ? `${Number(tx.commission_amount || 0).toFixed(2)} ${tx.currency || 'USD'}` : '—'}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
 

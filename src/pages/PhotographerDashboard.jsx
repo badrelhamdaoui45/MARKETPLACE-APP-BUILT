@@ -114,7 +114,7 @@ const PhotographerDashboard = () => {
                 .select(`
                     *,
                     albums:album_id (title),
-                    profiles:buyer_id (full_name, email)
+                    profiles:buyer_id (full_name, email, phone, whatsapp)
                 `)
                 .eq('photographer_id', user.id)
                 .order('created_at', { ascending: false });
@@ -617,7 +617,7 @@ const PhotographerDashboard = () => {
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                                         {tx.order_number || 'N/A'}
                                                         {tx.order_number && (
-                                                            <button 
+                                                            <button
                                                                 onClick={() => {
                                                                     navigator.clipboard.writeText(tx.order_number);
                                                                     setToast({ message: 'Order # copied!', type: 'success' });
@@ -656,7 +656,11 @@ const PhotographerDashboard = () => {
                                                 <td style={{ textAlign: 'center' }}>
                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
                                                         <span className={`status-badge ${tx.status}`}>
-                                                            {tx.status?.toUpperCase()}
+                                                            {tx.status === 'manual_pending'
+                                                                ? 'PENDING'
+                                                                : tx.status === 'paid'
+                                                                    ? 'PAID'
+                                                                    : (tx.status || '').replace(/_/g, ' ').toUpperCase()}
                                                         </span>
                                                         {tx.payment_method === 'bank_transfer' && (
                                                             <span style={{ fontSize: '10px', fontWeight: 800, color: '#94a3b8' }}>BANK</span>
@@ -706,7 +710,7 @@ const PhotographerDashboard = () => {
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                                 <span style={{ fontWeight: 700, fontSize: '0.75rem', color: '#64748b' }}>{tx.order_number || 'N/A'}</span>
                                                 {tx.order_number && (
-                                                    <button 
+                                                    <button
                                                         onClick={() => {
                                                             navigator.clipboard.writeText(tx.order_number);
                                                             setToast({ message: 'Order # copied!', type: 'success' });
@@ -718,7 +722,12 @@ const PhotographerDashboard = () => {
                                                 )}
                                             </div>
                                             <span className={`status-badge ${tx.status}`}>
-                                                {tx.status} {tx.payment_method === 'bank_transfer' ? '(Bank)' : ''}
+                                                {tx.status === 'manual_pending'
+                                                    ? 'PENDING'
+                                                    : tx.status === 'paid'
+                                                        ? 'PAID'
+                                                        : (tx.status || '').replace(/_/g, ' ').toUpperCase()}
+                                                {tx.payment_method === 'bank_transfer' ? ' (Bank)' : ''}
                                             </span>
                                         </div>
                                         <div className="tx-row">
@@ -799,8 +808,48 @@ const PhotographerDashboard = () => {
                                     <span>{inspectingTx.albums?.title}</span>
                                 </div>
                                 <div className="overview-item">
-                                    <label>Runner</label>
-                                    <span>{inspectingTx.profiles?.full_name || 'Guest'} ({inspectingTx.profiles?.email || 'N/A'})</span>
+                                    <label>Buyer</label>
+                                    <span>{inspectingTx.profiles?.full_name || 'Guest'} ({inspectingTx.profiles?.email || inspectingTx.buyer_email || 'N/A'})</span>
+                                </div>
+                                <div className="overview-item">
+                                    <label>WhatsApp / Phone</label>
+                                    {(() => {
+                                        const rawPhone = inspectingTx.profiles?.whatsapp || inspectingTx.profiles?.phone || '';
+                                        const digits = rawPhone.replace(/[^\d]/g, '');
+                                        if (!digits) {
+                                            return (
+                                                <span style={{ color: '#94a3b8', fontSize: '0.85rem', fontWeight: 600 }}>
+                                                    No phone number added
+                                                </span>
+                                            );
+                                        }
+                                        const prefill = encodeURIComponent(
+                                            `Hello ${inspectingTx.profiles?.full_name || ''}, regarding your order #${inspectingTx.order_number || inspectingTx.id.slice(0, 8)} for "${inspectingTx.albums?.title || 'album'}" on RUN CAPTURES:`
+                                        );
+                                        return (
+                                            <a
+                                                href={`https://wa.me/${digits}?text=${prefill}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '0.45rem',
+                                                    background: '#25D366',
+                                                    color: '#ffffff',
+                                                    padding: '0.45rem 0.85rem',
+                                                    borderRadius: '6px',
+                                                    fontSize: '0.8rem',
+                                                    fontWeight: 700,
+                                                    textDecoration: 'none',
+                                                    width: 'fit-content'
+                                                }}
+                                            >
+                                                <MessageSquare size={15} />
+                                                Contact on WhatsApp ({rawPhone})
+                                            </a>
+                                        );
+                                    })()}
                                 </div>
                                 <div className="overview-item highlight">
                                     <label>Net Amount to Receive</label>
