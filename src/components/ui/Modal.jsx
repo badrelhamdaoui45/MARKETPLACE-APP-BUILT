@@ -75,8 +75,10 @@ const Modal = ({ isOpen, onClose, onConfirm, title, message, confirmText = 'Conf
                             }}
                             className="modal-btn-confirm"
                             style={{
-                                background: variant === 'danger' ? '#ef4444' : (variant === 'orange' ? '#F5A623' : 'var(--accent-primary)'),
-                                borderColor: variant === 'danger' ? '#ef4444' : (variant === 'orange' ? '#F5A623' : 'var(--accent-primary)')
+                                background: variant === 'danger' ? '#ef4444' : '#F5A623',
+                                borderColor: variant === 'danger' ? '#ef4444' : '#F5A623',
+                                color: variant === 'danger' ? '#ffffff' : '#0A162B',
+                                fontWeight: 800
                             }}
                         >
                             {confirmText}

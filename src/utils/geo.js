@@ -8,32 +8,57 @@ export async function getVisitorGeo() {
     try {
         const cached = sessionStorage.getItem(GEO_CACHE_KEY);
         if (cached) {
-            return JSON.parse(cached);
+            const parsed = JSON.parse(cached);
+            if (parsed?.country) return parsed;
         }
     } catch {
         // Ignore storage errors
     }
 
+    let normalized = { ip: '', country: '', city: '' };
+
+    // 1. Primary: Vercel Edge Function (/api/geo) — works with zero external limits in production
     try {
         const res = await fetch('/api/geo', { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const normalized = {
-            ip: String(data?.ip || '').trim(),
-            country: String(data?.country || '').trim().toUpperCase(),
-            city: String(data?.city || '').trim(),
-        };
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+            const data = await res.json();
+            normalized = {
+                ip: String(data?.ip || '').trim(),
+                country: String(data?.country || '').trim().toUpperCase(),
+                city: String(data?.city || '').trim(),
+            };
+        }
+    } catch {
+        // Will try fallback below
+    }
 
+    // 2. Fallback (e.g. local Vite dev where /api/geo isn't running)
+    if (!normalized.country) {
+        try {
+            const res = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                normalized = {
+                    ip: String(data?.ip || '').trim(),
+                    country: String(data?.country_code || '').trim().toUpperCase(),
+                    city: String(data?.city || '').trim(),
+                };
+            }
+        } catch {
+            // Keep empty fallback
+        }
+    }
+
+    if (normalized.country) {
         try {
             sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify(normalized));
         } catch {
             // Ignore storage errors
         }
-
-        return normalized;
-    } catch {
-        return { ip: '', country: '', city: '' };
     }
+
+    return normalized;
 }
 
 /**

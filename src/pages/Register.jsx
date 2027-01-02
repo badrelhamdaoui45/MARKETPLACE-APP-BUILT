@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate, Link } from 'react-router-dom';
@@ -9,6 +9,7 @@ import Select from '../components/ui/Select';
 import { countries } from '../utils/countries';
 import { stripeCountries } from '../utils/stripeCountries';
 import SearchablePhonePrefixSelect from '../components/SearchablePhonePrefixSelect';
+import { getVisitorGeo } from '../utils/geo';
 import { Medal, Camera, Check } from 'lucide-react';
 import '../components/ui/ui.css';
 import './AuthSplit.css';
@@ -28,6 +29,27 @@ const Register = () => {
     const { signUp, signInWithGoogle, signUpWithPhone } = useAuth();
     const { t } = useLanguage();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        let active = true;
+        getVisitorGeo().then((geo) => {
+            if (!active || !geo?.country) return;
+            const matched = stripeCountries.find(
+                (c) => c.code.toUpperCase() === geo.country.toUpperCase()
+            );
+            if (matched) {
+                setPhoneCountry(matched.code);
+                if (matched.prefix) setCountryCode(matched.prefix);
+                const countryOption = countries.find(
+                    (name) => name.toLowerCase() === matched.name.toLowerCase()
+                );
+                if (countryOption) {
+                    setCountry((prev) => prev || countryOption);
+                }
+            }
+        });
+        return () => { active = false; };
+    }, []);
 
     const handleRegister = async (e) => {
         e.preventDefault();

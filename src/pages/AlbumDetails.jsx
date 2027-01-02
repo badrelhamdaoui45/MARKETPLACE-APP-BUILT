@@ -300,13 +300,55 @@ const AlbumDetails = () => {
 
     const handlePublishToggle = async () => {
         if (!album.is_published && ['creator', 'photographer'].includes(profile?.role) && profile?.is_approved === false) {
-            alert(
-                profile?.approval_status === 'rejected'
+            openModal({
+                title: profile?.approval_status === 'rejected'
+                    ? 'Account Not Approved'
+                    : 'Approval Pending',
+                message: profile?.approval_status === 'rejected'
                     ? 'Your account is not approved to publish albums. Please contact support.'
-                    : 'Your photographer account is pending admin approval. You can publish albums and start selling once approved.'
-            );
+                    : 'Your creator account is pending admin approval. You can publish albums and start selling once approved.',
+                variant: 'warning',
+                confirmText: 'Got It',
+                showCancel: false,
+                onConfirm: () => closeModal(),
+            });
             return;
         }
+
+        // Require at least one active payment method before publishing a paid album
+        if (!album.is_published && !album.is_free) {
+            try {
+                const { data: payData } = await supabase
+                    .from('photographer_private_data')
+                    .select('stripe_account_id, stripe_enabled, bank_transfer_enabled, bank_accounts, bank_details, rib')
+                    .eq('id', album.photographer_id)
+                    .maybeSingle();
+
+                const hasStripe = Boolean(payData?.stripe_account_id && payData?.stripe_enabled !== false);
+                const hasBankAccounts = Array.isArray(payData?.bank_accounts) && payData.bank_accounts.length > 0;
+                const hasLegacyBank = Boolean(payData?.bank_details || payData?.rib);
+                const hasBankTransfer = Boolean(payData?.bank_transfer_enabled && (hasBankAccounts || hasLegacyBank));
+
+                if (!hasStripe && !hasBankTransfer) {
+                    openModal({
+                        title: 'Payment Method Required',
+                        message: 'Please set up at least one payment method (Visa/Card or Bank Transfer) in Dashboard → Payment Options before publishing a paid album.',
+                        variant: 'warning',
+                        confirmText: 'Go to Dashboard',
+                        cancelText: 'Cancel',
+                        showCancel: true,
+                        onConfirm: () => {
+                            closeModal();
+                            navigate('/photographer/dashboard');
+                        },
+                    });
+                    return;
+                }
+            } catch (err) {
+                console.warn('Could not verify payment methods:', err);
+            }
+        }
+
         try {
             const { error } = await supabase
                 .from('albums')
@@ -317,7 +359,14 @@ const AlbumDetails = () => {
             setAlbum({ ...album, is_published: !album.is_published });
         } catch (error) {
             console.error('Error updating album:', error);
-            alert(error.message || 'Could not update album publish status.');
+            openModal({
+                title: 'Could Not Publish',
+                message: error.message || 'Could not update album publish status.',
+                variant: 'danger',
+                confirmText: 'Close',
+                showCancel: false,
+                onConfirm: () => closeModal(),
+            });
         }
     };
 
