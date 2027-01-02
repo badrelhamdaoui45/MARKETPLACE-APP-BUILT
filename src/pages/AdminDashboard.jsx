@@ -19,6 +19,7 @@ import AdminSmartDetector from '../components/admin/AdminSmartDetector';
 import AdminBuyersDirectory from '../components/admin/AdminBuyersDirectory';
 import AdminSelfieSearch from '../components/admin/AdminSelfieSearch';
 import AdminYouCanPayTest from '../components/admin/AdminYouCanPayTest';
+import { parseCsvList } from '../utils/geo';
 
 const AdminDashboard = () => {
     const [photographers, setPhotographers] = useState([]);
@@ -58,7 +59,10 @@ const AdminDashboard = () => {
         is_active: true,
         button_text: 'View Details',
         button_link: '',
-        image_url: ''
+        image_url: '',
+        target_countries: '',
+        target_cities: '',
+        target_ips: ''
     });
 
     // Settings Tab State
@@ -473,14 +477,19 @@ const AdminDashboard = () => {
 
     const handleSavePopup = async () => {
         try {
+            const payload = {
+                ...popupForm,
+                target_countries: parseCsvList(popupForm.target_countries, { uppercase: true }),
+                target_cities: parseCsvList(popupForm.target_cities),
+                target_ips: parseCsvList(popupForm.target_ips),
+                id: currentPopup?.id || undefined,
+                photographer_id: null, // Admin popups are system-level
+                album_id: null
+            };
+
             const { data, error } = await supabase
                 .from('popups')
-                .upsert({
-                    ...popupForm,
-                    id: currentPopup?.id || undefined,
-                    photographer_id: null, // Admin popups are system-level
-                    album_id: null
-                })
+                .upsert(payload)
                 .select()
                 .single();
 
@@ -520,7 +529,10 @@ const AdminDashboard = () => {
             is_active: true,
             button_text: 'View Details',
             button_link: '',
-            image_url: ''
+            image_url: '',
+            target_countries: '',
+            target_cities: '',
+            target_ips: ''
         });
     };
 
@@ -1314,13 +1326,37 @@ const AdminDashboard = () => {
                                         <div className="p-card-body">
                                             <h4>{p.title}</h4>
                                             <p>{p.message.length > 100 ? p.message.substring(0, 100) + '...' : p.message}</p>
+                                            {(p.target_countries?.length > 0 || p.target_cities?.length > 0 || p.target_ips?.length > 0) && (
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '0.6rem' }}>
+                                                    {p.target_countries?.length > 0 && (
+                                                        <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>
+                                                            Countries: {p.target_countries.join(', ')}
+                                                        </span>
+                                                    )}
+                                                    {p.target_cities?.length > 0 && (
+                                                        <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa' }}>
+                                                            Cities: {p.target_cities.join(', ')}
+                                                        </span>
+                                                    )}
+                                                    {p.target_ips?.length > 0 && (
+                                                        <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe' }}>
+                                                            IPs: {p.target_ips.join(', ')}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                         <div className="p-card-footer">
                                             <button
                                                 className="p-action-btn edit"
                                                 onClick={() => {
                                                     setCurrentPopup(p);
-                                                    setPopupForm(p);
+                                                    setPopupForm({
+                                                        ...p,
+                                                        target_countries: Array.isArray(p.target_countries) ? p.target_countries.join(', ') : '',
+                                                        target_cities: Array.isArray(p.target_cities) ? p.target_cities.join(', ') : '',
+                                                        target_ips: Array.isArray(p.target_ips) ? p.target_ips.join(', ') : ''
+                                                    });
                                                     setIsEditingPopup(true);
                                                 }}
                                             >
@@ -1402,6 +1438,35 @@ const AdminDashboard = () => {
                                                 value={popupForm.image_url || ''}
                                                 onChange={(e) => setPopupForm({ ...popupForm, image_url: e.target.value })}
                                                 placeholder="https://images.unsplash.com/..."
+                                            />
+                                        </div>
+                                        <div className="form-row-admin">
+                                            <div className="form-group-admin">
+                                                <label>Target Countries (Optional)</label>
+                                                <input
+                                                    type="text"
+                                                    value={popupForm.target_countries || ''}
+                                                    onChange={(e) => setPopupForm({ ...popupForm, target_countries: e.target.value })}
+                                                    placeholder="MA, FR, US (blank = all)"
+                                                />
+                                            </div>
+                                            <div className="form-group-admin">
+                                                <label>Target Cities (Optional)</label>
+                                                <input
+                                                    type="text"
+                                                    value={popupForm.target_cities || ''}
+                                                    onChange={(e) => setPopupForm({ ...popupForm, target_cities: e.target.value })}
+                                                    placeholder="Casablanca, Rabat"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="form-group-admin">
+                                            <label>Target IP Addresses (Optional)</label>
+                                            <input
+                                                type="text"
+                                                value={popupForm.target_ips || ''}
+                                                onChange={(e) => setPopupForm({ ...popupForm, target_ips: e.target.value })}
+                                                placeholder="196.200.10.5, 41.140.20.1 (blank = all)"
                                             />
                                         </div>
                                         <div className="form-group-admin checkbox">

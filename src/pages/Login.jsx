@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useNavigate, Link } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -20,6 +21,7 @@ const Login = () => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const { signIn, signInWithGoogle, signInWithPhonePassword } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
 
     const handleLogin = async (e) => {
@@ -88,25 +90,25 @@ const Login = () => {
                 />
                 <div className="auth-visual-overlay" />
                 <div className="auth-visual-content">
-                    <span className="auth-visual-eyebrow">WELCOME BACK</span>
+                    <span className="auth-visual-eyebrow">{t('auth_welcome_back')}</span>
                     <h1 className="auth-visual-title">
-                        Every finish line deserves to be remembered.
+                        {t('auth_login_hero_title')}
                     </h1>
                     <p className="auth-visual-subtitle">
-                        Sign in to access your purchased HD race photos or manage your event albums and sales.
+                        {t('auth_login_hero_sub')}
                     </p>
                     <div className="auth-feature-list">
                         <div className="auth-feature-item">
                             <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
-                            <span>Fast Bib &amp; Selfie Photo Search</span>
+                            <span>{t('auth_login_feat1')}</span>
                         </div>
                         <div className="auth-feature-item">
                             <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
-                            <span>Instant Watermark-Free Downloads</span>
+                            <span>{t('auth_login_feat2')}</span>
                         </div>
                         <div className="auth-feature-item">
                             <span className="auth-feature-dot"><Check size={13} strokeWidth={2.2} /></span>
-                            <span>Creator Dashboard &amp; Analytics</span>
+                            <span>{t('auth_login_feat3')}</span>
                         </div>
                     </div>
                 </div>
@@ -116,9 +118,9 @@ const Login = () => {
             <div className="auth-form-panel">
                 <div className="auth-form-inner">
                     <div className="auth-heading-block">
-                        <h2 className="auth-heading">Log In</h2>
+                        <h2 className="auth-heading">{t('auth_login_btn')}</h2>
                         <p className="auth-subheading">
-                            New to RunCaptures? <Link to={`/register${window.location.search}`}>Create Account</Link>
+                            {t('auth_new_here')} <Link to={`/register${window.location.search}`}>{t('auth_create_account')}</Link>
                         </p>
                     </div>
 
@@ -135,10 +137,10 @@ const Login = () => {
                             <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
                             <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
                         </svg>
-                        Continue with Google
+                        {t('auth_continue_google')}
                     </button>
 
-                    <div className="auth-divider">or continue with</div>
+                    <div className="auth-divider">{t('auth_or_continue')}</div>
 
                     <div className="auth-tabs">
                         <button
@@ -146,14 +148,14 @@ const Login = () => {
                             className={`auth-tab-btn ${authMethod === 'email' ? 'active' : ''}`}
                             onClick={() => setAuthMethod('email')}
                         >
-                            Email
+                            {t('auth_email_tab')}
                         </button>
                         <button
                             type="button"
                             className={`auth-tab-btn ${authMethod === 'phone' ? 'active' : ''}`}
                             onClick={() => setAuthMethod('phone')}
                         >
-                            Phone
+                            {t('auth_phone_tab')}
                         </button>
                     </div>
 
@@ -161,15 +163,15 @@ const Login = () => {
                         {authMethod === 'email' ? (
                             <>
                                 <Input
-                                    label="Email"
+                                    label={t('auth_email_tab')}
                                     type="email"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="your@email.com"
+                                    placeholder={t('auth_email_placeholder')}
                                     required
                                 />
                                 <Input
-                                    label="Password"
+                                    label={t('auth_password_label')}
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
@@ -180,7 +182,7 @@ const Login = () => {
                         ) : (
                             <>
                                 <div className="input-group">
-                                    <label className="input-label">Phone Number</label>
+                                    <label className="input-label">{t('auth_phone_label')}</label>
                                     <div className="auth-phone-row">
                                         <SearchablePhonePrefixSelect
                                             value={phoneCountry}
@@ -206,7 +208,7 @@ const Login = () => {
                                     </div>
                                 </div>
                                 <Input
-                                    label="Password"
+                                    label={t('auth_password_label')}
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
@@ -216,7 +218,7 @@ const Login = () => {
                             </>
                         )}
                         <button type="submit" className="auth-submit-btn" disabled={loading}>
-                            {loading ? 'Signing In...' : 'Log In'}
+                            {loading ? t('auth_signing_in') : t('auth_login_btn')}
                         </button>
                     </form>
                 </div>

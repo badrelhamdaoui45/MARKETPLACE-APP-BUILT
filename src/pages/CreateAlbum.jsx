@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -14,6 +15,7 @@ import '../components/ui/ui.css';
 
 const CreateAlbum = () => {
     const { user, profile } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [packages, setPackages] = useState([]);
@@ -125,18 +127,18 @@ const CreateAlbum = () => {
         <div className="create-album-container">
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-            <h1>Create a New Album</h1>
+            <h1>{t('create_album_title')}</h1>
 
             <form onSubmit={handleSubmit} className="card form-card">
                 {/* Cover Image Upload */}
                 <div className="input-group">
-                    <label className="input-label">Cover Image</label>
+                    <label className="input-label">{t('create_cover_image')}</label>
                     <div className="cover-upload-section">
                         <div className="cover-preview-box">
                             {coverPreview ? (
                                 <img src={coverPreview} alt="Preview" />
                             ) : (
-                                <span className="no-image-text">No image</span>
+                                <span className="no-image-text">{t('create_no_image')}</span>
                             )}
                         </div>
                         <div>
@@ -153,30 +155,30 @@ const CreateAlbum = () => {
                                 className="action-btn"
                                 onClick={() => document.getElementById('cover-upload').click()}
                             >
-                                {coverPreview ? 'Change Image' : 'Upload Image'}
+                                {coverPreview ? t('create_change_image') : t('create_upload_image')}
                             </Button>
                         </div>
                     </div>
                 </div>
 
                 <Input
-                    label="Album Title"
+                    label={t('create_album_name')}
                     name="title"
                     value={formData.title}
                     onChange={handleChange}
-                    placeholder="ex: Mariage 2025"
+                    placeholder={t('create_album_placeholder')}
                     required
                 />
 
                 <div className="input-group">
-                    <label className="input-label">Description</label>
+                    <label className="input-label">{t('create_description')}</label>
                     <textarea
                         className="input-field"
                         name="description"
                         value={formData.description}
                         onChange={handleChange}
                         rows="4"
-                        placeholder="Tell us more about this collection..."
+                        placeholder={t('create_desc_placeholder')}
                     />
                 </div>
 
@@ -189,21 +191,21 @@ const CreateAlbum = () => {
                             onChange={handleChange}
                         />
                         <div className="checkbox-text">
-                            <span className="checkbox-title">Enable Pre-Registration</span>
-                            <span className="checkbox-hint">Allows clients to sign up to be notified when photos are ready.</span>
+                            <span className="checkbox-title">{t('create_pre_reg')}</span>
+                            <span className="checkbox-hint">{t('create_pre_reg_hint')}</span>
                         </div>
                     </label>
                 </div>
 
                 <div className="input-group">
                     <div className="package-select-header">
-                        <label className="input-label">Price Templates</label>
+                        <label className="input-label">{t('create_price_templates')}</label>
                         <button
                             type="button"
                             onClick={() => setIsPackageModalOpen(true)}
                             className="new-package-btn"
                         >
-                            + New Template
+                            {t('create_new_template')}
                         </button>
                     </div>
 
@@ -219,7 +221,7 @@ const CreateAlbum = () => {
                                         setFormData({ ...formData, pricing_package_ids: newIds });
                                     }}
                                 >
-                                    <option value="">-- Select a Template --</option>
+                                    <option value="">{t('create_select_template')}</option>
                                     {packages.map(pkg => (
                                         <option key={pkg.id} value={pkg.id} disabled={formData.pricing_package_ids.includes(pkg.id) && selectedId !== pkg.id}>
                                             {pkg.name} ({pkg.package_type === 'digital' ? 'Digital' : 'Physical'})
@@ -248,12 +250,12 @@ const CreateAlbum = () => {
                                 pricing_package_ids: [...formData.pricing_package_ids, '']
                             })}
                         >
-                            + Add Another Template
+                            {t('create_add_template')}
                         </Button>
                     </div>
 
                     {formData.pricing_package_ids.length === 0 && (
-                        <p className="no-packages-hint">No template selected. Album will use simple fixed pricing.</p>
+                        <p className="no-packages-hint">{t('create_no_template_hint')}</p>
                     )}
                 </div>
 
@@ -266,15 +268,15 @@ const CreateAlbum = () => {
                             onChange={handleChange}
                         />
                         <div className="checkbox-text">
-                            <span className="checkbox-title">🎁 Album Gratuit (Free Album)</span>
-                            <span className="checkbox-hint">Rend toutes les photos de cet album gratuites pour les Runners.</span>
+                            <span className="checkbox-title">{t('create_free_album')}</span>
+                            <span className="checkbox-hint">{t('create_free_album_hint')}</span>
                         </div>
                     </label>
                 </div>
 
                 {formData.pricing_package_ids.length === 0 && !formData.is_free && (
                     <Input
-                        label={`Fixed Price (${getCurrencySymbol(profile?.currency)})`}
+                        label={`${t('create_fixed_price')} (${getCurrencySymbol(profile?.currency)})`}
                         name="price"
                         type="number"
                         min="0"
@@ -286,9 +288,9 @@ const CreateAlbum = () => {
                 )}
 
                 <div className="form-actions">
-                    <Button type="button" variant="outline" className="action-btn" onClick={() => navigate(-1)}>Annuler</Button>
+                    <Button type="button" variant="outline" className="action-btn" onClick={() => navigate(-1)}>{t('create_cancel')}</Button>
                     <Button type="submit" variant="orange" className="action-btn" disabled={loading}>
-                        {loading ? 'Creating...' : 'Create Album'}
+                        {loading ? t('create_creating') : t('create_submit')}
                     </Button>
                 </div>
             </form>

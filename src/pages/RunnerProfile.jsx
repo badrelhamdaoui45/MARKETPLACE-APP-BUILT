@@ -539,7 +539,14 @@ const RunnerProfile = () => {
                     <div className="empty-icon"><ShoppingBag size={64} strokeWidth={1} /></div>
                     <h3 className="empty-title">{t('runner_no_purchases')}</h3>
                     <p className="empty-text">{t('cart_browse_desc')}</p>
-                    <Button onClick={() => navigate('/albums')} className="mt-4">{t('runner_browse_albums')}</Button>
+                    <Button
+                        variant="orange"
+                        onClick={() => navigate('/albums')}
+                        className="mt-4"
+                        style={{ backgroundColor: '#F5A623', color: '#0A162B', border: 'none', fontWeight: 800 }}
+                    >
+                        {t('runner_browse_albums')}
+                    </Button>
                 </div>
             ) : (
                 <div className="purchases-list">
@@ -670,12 +677,12 @@ const RunnerProfile = () => {
                                     {tx.status === 'manual_pending' ? (
                                         <>
                                             <Landmark size={14} style={{ marginRight: '4px' }} />
-                                            Virement en attente de validation par le photographe
+                                            {t('runner_pending_validation')}
                                         </>
                                     ) : (
                                         <>
                                             <Check size={14} style={{ marginRight: '4px' }} />
-                                            Lifetime Access Unlocked
+                                            {t('runner_lifetime_access')}
                                         </>
                                     )}
                                 </div>
@@ -686,7 +693,7 @@ const RunnerProfile = () => {
                                     className="whatsapp-support-btn"
                                 >
                                     <MessageSquare size={15} />
-                                    <span>Need Help? Contact us on WhatsApp</span>
+                                    <span>{t('runner_help_whatsapp')}</span>
                                 </a>
                             </div>
                         </div>

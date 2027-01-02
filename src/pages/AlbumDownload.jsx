@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Button from '../components/ui/Button';
 import { ArrowLeft, Download, AlertCircle, CheckCircle } from 'lucide-react';
 
 const AlbumDownload = () => {
     const { albumId } = useParams();
     const { user } = useAuth();
+    const { t } = useLanguage();
     const [photos, setPhotos] = useState([]);
     const [album, setAlbum] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -53,13 +55,13 @@ const AlbumDownload = () => {
         <div className="download-page-container">
             <header className="download-page-header">
                 <Link to="/my-purchases" className="back-link">
-                    <ArrowLeft size={16} /> Back to Purchases
+                    <ArrowLeft size={16} /> {t('dl_back_purchases')}
                 </Link>
                 <div className="header-content">
                     <h1 className="album-title">{album?.title || 'Album'}</h1>
                     <span className="download-badge">
                         <CheckCircle size={14} style={{ marginRight: '4px' }} />
-                        Downloads Ready
+                        {t('dl_ready')}
                     </span>
                 </div>
             </header>
@@ -67,17 +69,17 @@ const AlbumDownload = () => {
             {loading ? (
                 <div className="loading-state">
                     <div className="spinner"></div>
-                    <p>Loading original high-resolution files...</p>
+                    <p>{t('dl_loading')}</p>
                 </div>
             ) : (
                 <div className="download-content">
                     <div className="download-stats">
                         <div className="stat-card">
-                            <span className="stat-label">Available Items</span>
-                            <span className="stat-value">{photos.length} photos</span>
+                            <span className="stat-label">{t('dl_available_items')}</span>
+                            <span className="stat-value">{photos.length} {t('dl_photos_count')}</span>
                         </div>
                         <p className="download-instruction">
-                            Click the buttons below to download your high-resolution image files.
+                            {t('dl_instruction')}
                         </p>
                     </div>
 
@@ -86,7 +88,7 @@ const AlbumDownload = () => {
                             <div key={photo.id} className="download-card">
                                 <div className="card-preview">
                                     <img src={photo.watermarked_url} alt="preview" loading="lazy" />
-                                    <div className="resolution-label">Original HD</div>
+                                    <div className="resolution-label">{t('dl_original_hd')}</div>
                                 </div>
                                 <div className="card-info">
                                     {/* photo title hidden as requested */}
@@ -99,13 +101,13 @@ const AlbumDownload = () => {
                                             className="download-anchor"
                                         >
                                             <Button className="download-button">
-                                                <Download size={16} /> DOWNLOAD
+                                                <Download size={16} /> {t('dl_download_btn')}
                                             </Button>
                                         </a>
                                     ) : (
                                         <div className="access-denied">
                                             <AlertCircle size={16} />
-                                            Access Denied
+                                            {t('dl_access_denied')}
                                         </div>
                                     )}
                                 </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useLanguage } from '../context/LanguageContext';
 import { Link, useSearchParams } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import { Search, X, FolderOpen, Camera, Image, User } from 'lucide-react';
@@ -7,6 +8,7 @@ import { Search, X, FolderOpen, Camera, Image, User } from 'lucide-react';
 const Albums = () => {
     const [searchParams] = useSearchParams();
     const initialQuery = searchParams.get('q') || '';
+    const { t } = useLanguage();
     const [albums, setAlbums] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState(initialQuery);
@@ -53,10 +55,10 @@ const Albums = () => {
 
                 <div className="header-content-inner">
                     <h1 className="albums-hero-title">
-                        Find your album
+                        {t('albums_title')}
                     </h1>
                     <p className="albums-hero-subtitle">
-                        Search by event, photographer or sport to quickly access your photos.
+                        {t('albums_subtitle')}
                     </p>
                 </div>
 
@@ -65,7 +67,7 @@ const Albums = () => {
                         <span className="search-icon"><Search size={22} strokeWidth={2} /></span>
                         <input
                             type="text"
-                            placeholder="Search for an album or photographer ..."
+                            placeholder={t('albums_search')}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="search-input"
@@ -80,16 +82,16 @@ const Albums = () => {
             {loading ? (
                 <div className="loading-state">
                     <div className="spinner"></div>
-                    <p>Loading albums...</p>
+                    <p>{t('albums_loading')}</p>
                 </div>
             ) : filteredAlbums.length === 0 ? (
                 <div className="empty-search-state">
                     <div className="empty-icon"><FolderOpen size={48} strokeWidth={1.5} /></div>
-                    <h3>No albums found</h3>
-                    <p>Try searching for something else or browse all collections.</p>
+                    <h3>{t('albums_no_albums')}</h3>
+                    <p>{t('albums_no_albums_desc')}</p>
                     {searchTerm && (
                         <Button variant="outline" onClick={() => setSearchTerm('')} style={{ marginTop: '1rem' }}>
-                            View All Albums
+                            {t('albums_view_all')}
                         </Button>
                     )}
                 </div>
@@ -113,13 +115,13 @@ const Albums = () => {
 
                                     {album.pre_inscription_enabled && (
                                         <div className="pre-inscription-badge">
-                                            PRE-REGISTRATION
+                                            {t('albums_pre_reg')}
                                         </div>
                                     )}
 
                                     {album.is_free && (
                                         <div className="free-album-badge">
-                                            FREE ALBUM
+                                            {t('albums_free_badge')}
                                         </div>
                                     )}
                                 </div>
@@ -130,14 +132,14 @@ const Albums = () => {
                             <Link
                                 to={`/photographer/${encodeURIComponent(album.profiles?.full_name || album.photographer_id || 'creator')}`}
                                 className="album-card-photographer album-card-creator-link"
-                                style={{ padding: '0 1rem 1rem 1rem', textDecoration: 'none', color: 'inherit' }}
+                                style={{ textDecoration: 'none', color: 'inherit' }}
                             >
                                 <div className="photographer-logo-mini">
                                     {album.profiles?.logo_url ? (
                                         <img
                                             src={album.profiles.logo_url}
                                             alt="Creator Logo"
-                                            style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '4px' }}
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top', display: 'block', borderRadius: '50%' }}
                                         />
                                     ) : (
                                         <User size={14} />
@@ -472,26 +474,30 @@ const Albums = () => {
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    gap: 0.75rem;
-                    padding-top: 1rem;
+                    gap: 0.55rem;
+                    padding: 0.75rem 1rem;
                     border-top: 1px solid #f3f4f6;
                 }
 
                 .photographer-logo-mini {
-                    width: 24px;
-                    height: 24px;
+                    width: 26px;
+                    height: 26px;
                     background: #f3f4f6;
-                    border-radius: 4px;
+                    border-radius: 50%;
+                    overflow: hidden;
+                    flex-shrink: 0;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     color: #9ca3af;
+                    border: 1px solid #e5e7eb;
                 }
 
                 .photographer-name-text {
                     font-size: 0.85rem;
                     font-weight: 600;
                     color: #4b5563;
+                    line-height: 1;
                 }
 
                 .loading-state {
@@ -550,11 +556,11 @@ const Albums = () => {
                     }
                     .album-card-photographer {
                         gap: 0.4rem;
-                        padding-top: 0.55rem;
+                        padding: 0.55rem 0.65rem;
                     }
                     .photographer-logo-mini {
-                        width: 18px;
-                        height: 18px;
+                        width: 20px;
+                        height: 20px;
                     }
                     .photographer-name-text {
                         font-size: 0.72rem;

@@ -361,8 +361,8 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                         </div>
                     ) : step === 2 ? (
                         <div className="step-content fade-in">
-                            <h3 className="step-title">Choose Payment Method</h3>
-                            <p className="step-desc">Select how you would like to pay for your photos.</p>
+                            <h3 className="step-title">{t('checkout_choose_payment')}</h3>
+                            <p className="step-desc">{t('checkout_select_pay')}</p>
 
                             <div className="payment-options">
                                 {isStripeEnabled && (
@@ -372,8 +372,8 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                                     >
                                         <div className="option-icon"><CreditCard size={24} /></div>
                                         <div className="option-text">
-                                            <h4>Visa / Credit Card</h4>
-                                            <p>{t('checkout_secure_stripe') || 'Payment by Visa or Credit Card'}</p>
+                                            <h4>{t('checkout_credit_card')}</h4>
+                                            <p>{t('checkout_secure_stripe')}</p>
                                         </div>
                                         <div className="option-check">{paymentMethod === 'stripe' && <CheckCircle size={20} />}</div>
                                     </div>
@@ -386,8 +386,8 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
                                     >
                                         <div className="option-icon"><Landmark size={24} /></div>
                                         <div className="option-text">
-                                            <h4>Bank Transfer</h4>
-                                            <p>Direct payment to photographer</p>
+                                            <h4>{t('checkout_bank_transfer')}</h4>
+                                            <p>{t('checkout_direct_payment')}</p>
                                         </div>
                                         <div className="option-check">{paymentMethod === 'bank_transfer' && <CheckCircle size={20} />}</div>
                                     </div>
@@ -395,13 +395,13 @@ const CheckoutModal = ({ isOpen, onClose, onConfirm, totalAmount, isLoading, pho
 
                                 {!hasAnyPaymentMethod && (
                                     <p className="hint-text" style={{ textAlign: 'center', padding: '1rem' }}>
-                                        No payment methods are currently enabled by this photographer.
+                                        {t('checkout_no_methods')}
                                     </p>
                                 )}
                             </div>
 
                             <div className="total-indicator">
-                                <span>Total to pay:</span>
+                                <span>{t('checkout_total_pay')}</span>
                                 <strong>{formatPrice(totalAmount, currency)}</strong>
                             </div>
                         </div>

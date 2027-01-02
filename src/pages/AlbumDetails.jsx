@@ -908,292 +908,292 @@ const AlbumDetails = () => {
                             )}
 
                             {activeEditTab === 'pricing' && (
-                            <div className="album-packages-section">
-                                <div className="packages-header-row">
-                                    <label className="modern-label">PRICING</label>
-                                    <button
-                                        className="edit-packages-toggle"
-                                        onClick={() => setIsEditingPackages(!isEditingPackages)}
-                                    >
-                                        {isEditingPackages ? 'Done' : 'Manage'}
-                                    </button>
-                                </div>
+                                <div className="album-packages-section">
+                                    <div className="packages-header-row">
+                                        <label className="modern-label">PRICING</label>
+                                        <button
+                                            className="edit-packages-toggle"
+                                            onClick={() => setIsEditingPackages(!isEditingPackages)}
+                                        >
+                                            {isEditingPackages ? 'Done' : 'Manage'}
+                                        </button>
+                                    </div>
 
-                                <div className="active-packages-list">
-                                    {(album.pricing_package_ids || []).length === 0 ? (
-                                        <p className="no-packages-text">No template linked. Fixed price: {formatPrice(album.price, profile?.currency)}</p>
-                                    ) : (
-                                        <div className="package-tags-flow">
-                                            {album.pricing_package_ids.map(id => {
-                                                const pkg = availablePackages.find(p => p.id === id);
-                                                return pkg ? (
-                                                    <span key={id} className={`package-tag-pill ${pkg.package_type}`}>
-                                                        {pkg.name}
-                                                    </span>
-                                                ) : null;
-                                            })}
+                                    <div className="active-packages-list">
+                                        {(album.pricing_package_ids || []).length === 0 ? (
+                                            <p className="no-packages-text">No template linked. Fixed price: {formatPrice(album.price, profile?.currency)}</p>
+                                        ) : (
+                                            <div className="package-tags-flow">
+                                                {album.pricing_package_ids.map(id => {
+                                                    const pkg = availablePackages.find(p => p.id === id);
+                                                    return pkg ? (
+                                                        <span key={id} className={`package-tag-pill ${pkg.package_type}`}>
+                                                            {pkg.name}
+                                                        </span>
+                                                    ) : null;
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {isEditingPackages && (
+                                        <div className="package-selection-editor">
+                                            <div className="available-packages-grid">
+                                                {availablePackages.map(pkg => {
+                                                    const isActive = (album.pricing_package_ids || []).includes(pkg.id);
+                                                    return (
+                                                        <label key={pkg.id} className={`package-select-item ${isActive ? 'active' : ''}`}>
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={isActive}
+                                                                onChange={() => {
+                                                                    const currentIds = album.pricing_package_ids || [];
+                                                                    const newIds = isActive
+                                                                        ? currentIds.filter(id => id !== pkg.id)
+                                                                        : [...currentIds, pkg.id];
+                                                                    handleUpdatePackages(newIds);
+                                                                }}
+                                                            />
+                                                            <div className="pkg-sel-info">
+                                                                <strong>{pkg.name}</strong>
+                                                                <span>{pkg.package_type}</span>
+                                                            </div>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                            <div className="editor-footer">
+                                                <p>Select templates to offer to Runners.</p>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
-
-                                {isEditingPackages && (
-                                    <div className="package-selection-editor">
-                                        <div className="available-packages-grid">
-                                            {availablePackages.map(pkg => {
-                                                const isActive = (album.pricing_package_ids || []).includes(pkg.id);
-                                                return (
-                                                    <label key={pkg.id} className={`package-select-item ${isActive ? 'active' : ''}`}>
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={isActive}
-                                                            onChange={() => {
-                                                                const currentIds = album.pricing_package_ids || [];
-                                                                const newIds = isActive
-                                                                    ? currentIds.filter(id => id !== pkg.id)
-                                                                    : [...currentIds, pkg.id];
-                                                                handleUpdatePackages(newIds);
-                                                            }}
-                                                        />
-                                                        <div className="pkg-sel-info">
-                                                            <strong>{pkg.name}</strong>
-                                                            <span>{pkg.package_type}</span>
-                                                        </div>
-                                                    </label>
-                                                );
-                                            })}
-                                        </div>
-                                        <div className="editor-footer">
-                                            <p>Select templates to offer to Runners.</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
                             )}
 
                             {activeEditTab === 'settings' && (
-                            <div className="album-pre-inscription-section">
-                                <div className="packages-header-row">
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                        <label className="modern-label" style={{ margin: 0 }}>PRÉ-INSCRIPTION</label>
-                                        <label className="switch-toggle">
-                                            <input
-                                                type="checkbox"
-                                                checked={album.pre_inscription_enabled}
-                                                onChange={(e) => handlePreInscriptionToggle(e.target.checked)}
-                                            />
-                                            <span className="switch-slider"></span>
-                                        </label>
+                                <div className="album-pre-inscription-section">
+                                    <div className="packages-header-row">
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                                            <label className="modern-label" style={{ margin: 0 }}>PRÉ-INSCRIPTION</label>
+                                            <label className="switch-toggle">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={album.pre_inscription_enabled}
+                                                    onChange={(e) => handlePreInscriptionToggle(e.target.checked)}
+                                                />
+                                                <span className="switch-slider"></span>
+                                            </label>
+                                        </div>
+                                        <button
+                                            className="edit-packages-toggle"
+                                            onClick={() => setIsEditingPreInscription(!isEditingPreInscription)}
+                                        >
+                                            {isEditingPreInscription ? t('album_close') : t('album_customize')}
+                                        </button>
                                     </div>
-                                    <button
-                                        className="edit-packages-toggle"
-                                        onClick={() => setIsEditingPreInscription(!isEditingPreInscription)}
-                                    >
-                                        {isEditingPreInscription ? t('album_close') : t('album_customize')}
-                                    </button>
-                                </div>
-                                <div className="active-popup-preview">
-                                    <p className="no-packages-text">
-                                        {album.pre_inscription_enabled ? (
-                                            <span style={{ color: '#ea580c', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                {subscriberCount > 0
-                                                    ? `${t('album_active')} — ${subscriberCount} people registered.`
-                                                    : `${t('album_active')} — A form will be shown to clients.`}
+                                    <div className="active-popup-preview">
+                                        <p className="no-packages-text">
+                                            {album.pre_inscription_enabled ? (
+                                                <span style={{ color: '#ea580c', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                    {subscriberCount > 0
+                                                        ? `${t('album_active')} — ${subscriberCount} people registered.`
+                                                        : `${t('album_active')} — A form will be shown to clients.`}
 
-                                                {subscriberCount > 0 && (
-                                                    <button
-                                                        onClick={() => setIsSubscribersModalOpen(true)}
-                                                        style={{
-                                                            background: 'none',
-                                                            border: 'none',
-                                                            color: 'var(--primary-blue)',
-                                                            textDecoration: 'underline',
-                                                            cursor: 'pointer',
-                                                            fontSize: '0.9rem',
-                                                            fontWeight: 600,
-                                                            padding: 0
-                                                        }}
-                                                    >
-                                                        {t('album_see_list')}
-                                                    </button>
-                                                )}
-                                            </span>
-                                        ) : t('album_disabled')}
-                                    </p>
-                                </div>
-
-                                <SubscribersModal
-                                    isOpen={isSubscribersModalOpen}
-                                    onClose={() => setIsSubscribersModalOpen(false)}
-                                    albumId={album.id}
-                                />
-
-                                {isEditingPreInscription && (
-                                    <div className="popup-editor-panel">
-                                        <div className="popup-field-group">
-                                            <label>Titre de la page (Optionnel)</label>
-                                            <input
-                                                type="text"
-                                                value={album.pre_inscription_title || ''}
-                                                onChange={(e) => setAlbum({ ...album, pre_inscription_title: e.target.value })}
-                                                placeholder="ex: Photos coming soon! 📸"
-                                            />
-                                        </div>
-
-                                        <div className="popup-field-group">
-                                            <label>Description (Optionnel)</label>
-                                            <textarea
-                                                value={album.pre_inscription_description || ''}
-                                                onChange={(e) => setAlbum({ ...album, pre_inscription_description: e.target.value })}
-                                                placeholder="ex: Sign up to be notified..."
-                                            />
-                                        </div>
-
-                                        <div className="popup-editor-actions">
-                                            <Button
-                                                onClick={handleSavePreInscriptionContent}
-                                                disabled={savingPreInscription}
-                                                className="save-popup-btn"
-                                            >
-                                                {savingPreInscription ? t('album_saving') : t('album_save_content')}
-                                            </Button>
-                                        </div>
+                                                    {subscriberCount > 0 && (
+                                                        <button
+                                                            onClick={() => setIsSubscribersModalOpen(true)}
+                                                            style={{
+                                                                background: 'none',
+                                                                border: 'none',
+                                                                color: 'var(--primary-blue)',
+                                                                textDecoration: 'underline',
+                                                                cursor: 'pointer',
+                                                                fontSize: '0.9rem',
+                                                                fontWeight: 600,
+                                                                padding: 0
+                                                            }}
+                                                        >
+                                                            {t('album_see_list')}
+                                                        </button>
+                                                    )}
+                                                </span>
+                                            ) : t('album_disabled')}
+                                        </p>
                                     </div>
-                                )}
-                            </div>
+
+                                    <SubscribersModal
+                                        isOpen={isSubscribersModalOpen}
+                                        onClose={() => setIsSubscribersModalOpen(false)}
+                                        albumId={album.id}
+                                    />
+
+                                    {isEditingPreInscription && (
+                                        <div className="popup-editor-panel">
+                                            <div className="popup-field-group">
+                                                <label>Titre de la page (Optionnel)</label>
+                                                <input
+                                                    type="text"
+                                                    value={album.pre_inscription_title || ''}
+                                                    onChange={(e) => setAlbum({ ...album, pre_inscription_title: e.target.value })}
+                                                    placeholder="ex: Photos coming soon! 📸"
+                                                />
+                                            </div>
+
+                                            <div className="popup-field-group">
+                                                <label>Description (Optionnel)</label>
+                                                <textarea
+                                                    value={album.pre_inscription_description || ''}
+                                                    onChange={(e) => setAlbum({ ...album, pre_inscription_description: e.target.value })}
+                                                    placeholder="ex: Sign up to be notified..."
+                                                />
+                                            </div>
+
+                                            <div className="popup-editor-actions">
+                                                <Button
+                                                    onClick={handleSavePreInscriptionContent}
+                                                    disabled={savingPreInscription}
+                                                    className="save-popup-btn"
+                                                >
+                                                    {savingPreInscription ? t('album_saving') : t('album_save_content')}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             )}
 
                             {activeEditTab === 'pricing' && (
-                            <div className="album-popup-management-section">
-                                <div className="packages-header-row">
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                        <label className="modern-label" style={{ margin: 0 }}>WELCOME POPUP</label>
-                                        <label className="switch-toggle">
-                                            <input
-                                                type="checkbox"
-                                                checked={albumPopup.is_active}
-                                                onChange={(e) => {
-                                                    const updated = { ...albumPopup, is_active: e.target.checked };
-                                                    setAlbumPopup(updated);
-                                                    // Trigger save immediately for master toggle
-                                                    handleQuickToggleSave(e.target.checked);
-                                                }}
-                                            />
-                                            <span className="switch-slider"></span>
-                                        </label>
-                                    </div>
-                                    <button
-                                        className="edit-packages-toggle"
-                                        onClick={() => setIsEditingPopup(!isEditingPopup)}
-                                    >
-                                        {isEditingPopup ? t('album_close') : t('album_customize')}
-                                    </button>
-                                </div>
-
-                                <div className="gi-desc-block" style={{ paddingLeft: 0, paddingRight: 0, marginTop: '0.25rem', marginBottom: '0.75rem' }}>
-                                    <p className="album-description-modern" style={{
-                                        borderLeftColor: albumPopup.is_active ? '#10b981' : '#cbd5e1',
-                                        fontStyle: 'normal',
-                                        fontSize: '0.82rem',
-                                        color: 'var(--text-secondary)'
-                                    }}>
-                                        {albumPopup.is_active ? 'Enabled' : 'Disabled'} — "{albumPopup.title || 'Untitled Popup'}"
-                                    </p>
-                                </div>
-
-                                {isEditingPopup && (
-                                    <div className="popup-editor-panel">
-                                        <div className="popup-field-group">
-                                            <label>Titre du Popup</label>
-                                            <input
-                                                type="text"
-                                                value={albumPopup.title}
-                                                onChange={(e) => setAlbumPopup({ ...albumPopup, title: e.target.value })}
-                                                placeholder="ex: Welcome to the Event!"
-                                            />
-                                        </div>
-
-                                        <div className="popup-field-group">
-                                            <label>Message</label>
-                                            <textarea
-                                                value={albumPopup.message}
-                                                onChange={(e) => setAlbumPopup({ ...albumPopup, message: e.target.value })}
-                                                placeholder="ex: Enjoy 10% discount..."
-                                            />
-                                        </div>
-
-                                        <div className="popup-field-row">
-                                            <div className="popup-field-group">
-                                                <label>Code Promo (Optionnel)</label>
-                                                <input
-                                                    type="text"
-                                                    value={albumPopup.coupon_code || ''}
-                                                    onChange={(e) => setAlbumPopup({ ...albumPopup, coupon_code: e.target.value })}
-                                                    placeholder="ex: CAPTURE10"
-                                                />
-                                            </div>
-                                            <div className="popup-field-group">
-                                                <label>Image URL (Optionnel)</label>
-                                                <div className="image-url-input-wrapper">
-                                                    <input
-                                                        type="text"
-                                                        value={albumPopup.image_url || ''}
-                                                        onChange={(e) => setAlbumPopup({ ...albumPopup, image_url: e.target.value })}
-                                                        placeholder="https://..."
-                                                    />
-                                                    <button
-                                                        className="select-from-album-btn"
-                                                        onClick={() => setIsSelectingImage(!isSelectingImage)}
-                                                    >
-                                                        {isSelectingImage ? 'Close' : 'Select Photo'}
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {isSelectingImage && (
-                                            <div className="album-image-picker">
-                                                <p className="picker-title">Choose a photo from the album:</p>
-                                                <div className="picker-grid">
-                                                    {photos.map(photo => (
-                                                        <div
-                                                            key={photo.id}
-                                                            className={`picker-item ${albumPopup.image_url === photo.watermarked_url ? 'selected' : ''}`}
-                                                            onClick={() => {
-                                                                setAlbumPopup({ ...albumPopup, image_url: photo.watermarked_url });
-                                                                setIsSelectingImage(false);
-                                                            }}
-                                                        >
-                                                            <img src={photo.watermarked_url} alt="Album photo" />
-                                                            {albumPopup.image_url === photo.watermarked_url && <div className="selected-check">✓</div>}
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        <div className="popup-toggle-row">
-                                            <label className="toggle-label">
+                                <div className="album-popup-management-section">
+                                    <div className="packages-header-row">
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                                            <label className="modern-label" style={{ margin: 0 }}>WELCOME POPUP</label>
+                                            <label className="switch-toggle">
                                                 <input
                                                     type="checkbox"
                                                     checked={albumPopup.is_active}
-                                                    onChange={(e) => setAlbumPopup({ ...albumPopup, is_active: e.target.checked })}
+                                                    onChange={(e) => {
+                                                        const updated = { ...albumPopup, is_active: e.target.checked };
+                                                        setAlbumPopup(updated);
+                                                        // Trigger save immediately for master toggle
+                                                        handleQuickToggleSave(e.target.checked);
+                                                    }}
                                                 />
-                                                <span className="toggle-text">Activate this popup for this album</span>
+                                                <span className="switch-slider"></span>
                                             </label>
                                         </div>
-
-                                        <div className="popup-editor-actions">
-                                            <Button
-                                                onClick={handleSavePopup}
-                                                disabled={popupLoading}
-                                                className="save-popup-btn"
-                                            >
-                                                {popupLoading ? t('album_saving') : t('album_save_popup')}
-                                            </Button>
-                                        </div>
+                                        <button
+                                            className="edit-packages-toggle"
+                                            onClick={() => setIsEditingPopup(!isEditingPopup)}
+                                        >
+                                            {isEditingPopup ? t('album_close') : t('album_customize')}
+                                        </button>
                                     </div>
-                                )}
-                            </div>
+
+                                    <div className="gi-desc-block" style={{ paddingLeft: 0, paddingRight: 0, marginTop: '0.25rem', marginBottom: '0.75rem' }}>
+                                        <p className="album-description-modern" style={{
+                                            borderLeftColor: albumPopup.is_active ? '#10b981' : '#cbd5e1',
+                                            fontStyle: 'normal',
+                                            fontSize: '0.82rem',
+                                            color: 'var(--text-secondary)'
+                                        }}>
+                                            {albumPopup.is_active ? 'Enabled' : 'Disabled'} — "{albumPopup.title || 'Untitled Popup'}"
+                                        </p>
+                                    </div>
+
+                                    {isEditingPopup && (
+                                        <div className="popup-editor-panel">
+                                            <div className="popup-field-group">
+                                                <label>Titre du Popup</label>
+                                                <input
+                                                    type="text"
+                                                    value={albumPopup.title}
+                                                    onChange={(e) => setAlbumPopup({ ...albumPopup, title: e.target.value })}
+                                                    placeholder="ex: Welcome to the Event!"
+                                                />
+                                            </div>
+
+                                            <div className="popup-field-group">
+                                                <label>Message</label>
+                                                <textarea
+                                                    value={albumPopup.message}
+                                                    onChange={(e) => setAlbumPopup({ ...albumPopup, message: e.target.value })}
+                                                    placeholder="ex: Enjoy 10% discount..."
+                                                />
+                                            </div>
+
+                                            <div className="popup-field-row">
+                                                <div className="popup-field-group">
+                                                    <label>Code Promo (Optionnel)</label>
+                                                    <input
+                                                        type="text"
+                                                        value={albumPopup.coupon_code || ''}
+                                                        onChange={(e) => setAlbumPopup({ ...albumPopup, coupon_code: e.target.value })}
+                                                        placeholder="ex: CAPTURE10"
+                                                    />
+                                                </div>
+                                                <div className="popup-field-group">
+                                                    <label>Image URL (Optionnel)</label>
+                                                    <div className="image-url-input-wrapper">
+                                                        <input
+                                                            type="text"
+                                                            value={albumPopup.image_url || ''}
+                                                            onChange={(e) => setAlbumPopup({ ...albumPopup, image_url: e.target.value })}
+                                                            placeholder="https://..."
+                                                        />
+                                                        <button
+                                                            className="select-from-album-btn"
+                                                            onClick={() => setIsSelectingImage(!isSelectingImage)}
+                                                        >
+                                                            {isSelectingImage ? 'Close' : 'Select Photo'}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {isSelectingImage && (
+                                                <div className="album-image-picker">
+                                                    <p className="picker-title">Choose a photo from the album:</p>
+                                                    <div className="picker-grid">
+                                                        {photos.map(photo => (
+                                                            <div
+                                                                key={photo.id}
+                                                                className={`picker-item ${albumPopup.image_url === photo.watermarked_url ? 'selected' : ''}`}
+                                                                onClick={() => {
+                                                                    setAlbumPopup({ ...albumPopup, image_url: photo.watermarked_url });
+                                                                    setIsSelectingImage(false);
+                                                                }}
+                                                            >
+                                                                <img src={photo.watermarked_url} alt="Album photo" />
+                                                                {albumPopup.image_url === photo.watermarked_url && <div className="selected-check">✓</div>}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            <div className="popup-toggle-row">
+                                                <label className="toggle-label">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={albumPopup.is_active}
+                                                        onChange={(e) => setAlbumPopup({ ...albumPopup, is_active: e.target.checked })}
+                                                    />
+                                                    <span className="toggle-text">Activate this popup for this album</span>
+                                                </label>
+                                            </div>
+
+                                            <div className="popup-editor-actions">
+                                                <Button
+                                                    onClick={handleSavePopup}
+                                                    disabled={popupLoading}
+                                                    className="save-popup-btn"
+                                                >
+                                                    {popupLoading ? t('album_saving') : t('album_save_popup')}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             )}
                         </div>
 
@@ -1230,7 +1230,7 @@ const AlbumDetails = () => {
                     className={`album-edit-tab ${activeEditTab === 'photos' ? 'active' : ''}`}
                     onClick={() => setActiveEditTab('photos')}
                 >
-                    Photos
+                    {t('edit_tab_photos')}
                     <span className="album-edit-tab-count">{photos.length}</span>
                 </button>
                 <button
@@ -1238,7 +1238,7 @@ const AlbumDetails = () => {
                     className={`album-edit-tab ${activeEditTab === 'ai' ? 'active' : ''}`}
                     onClick={() => setActiveEditTab('ai')}
                 >
-                    AI &amp; Search
+                    {t('edit_tab_ai')}
                     {faceClusters.length > 0 && (
                         <span className="album-edit-tab-count">{faceClusters.length}</span>
                     )}
@@ -1248,201 +1248,201 @@ const AlbumDetails = () => {
                     className={`album-edit-tab ${activeEditTab === 'settings' ? 'active' : ''}`}
                     onClick={() => setActiveEditTab('settings')}
                 >
-                    Banner &amp; Pre-Reg
+                    {t('edit_tab_banner')}
                 </button>
                 <button
                     type="button"
                     className={`album-edit-tab ${activeEditTab === 'pricing' ? 'active' : ''}`}
                     onClick={() => setActiveEditTab('pricing')}
                 >
-                    Pricing &amp; Popups
+                    {t('edit_tab_pricing')}
                 </button>
             </nav>
 
             {/* Custom Album Hero Banner Section */}
             {activeEditTab === 'settings' && (
-            <section className="upload-section-card" style={{ marginBottom: '1.5rem' }}>
-                <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-                    <div>
-                        <h2>Album Top Banner Image</h2>
-                        <p>Upload a custom wide image displayed on top of the orange gradient on the public album page.</p>
-                    </div>
-                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-                        <label
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.45rem',
-                                padding: '0.6rem 1.1rem',
-                                borderRadius: '6px',
-                                background: '#F5A623',
-                                color: '#fff',
-                                fontWeight: 700,
-                                fontSize: '0.85rem',
-                                cursor: uploadingBanner ? 'wait' : 'pointer',
-                                opacity: uploadingBanner ? 0.7 : 1,
-                            }}
-                        >
-                            <Upload size={16} />
-                            {uploadingBanner ? 'Uploading...' : (album.hero_image_url ? 'Change Banner' : 'Upload Banner')}
-                            <input
-                                type="file"
-                                accept="image/*"
-                                hidden
-                                disabled={uploadingBanner}
-                                onChange={handleBannerUpload}
-                            />
-                        </label>
-                        {album.hero_image_url && (
-                            <Button
-                                variant="outline"
-                                onClick={handleRemoveBanner}
-                                disabled={uploadingBanner}
-                                style={{ color: '#ef4444', borderColor: '#fca5a5' }}
+                <section className="upload-section-card" style={{ marginBottom: '1.5rem' }}>
+                    <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                        <div>
+                            <h2>Album Top Banner Image</h2>
+                            <p>Upload a custom wide image displayed on top of the orange gradient on the public album page.</p>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+                            <label
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.45rem',
+                                    padding: '0.6rem 1.1rem',
+                                    borderRadius: '6px',
+                                    background: '#F5A623',
+                                    color: '#fff',
+                                    fontWeight: 700,
+                                    fontSize: '0.85rem',
+                                    cursor: uploadingBanner ? 'wait' : 'pointer',
+                                    opacity: uploadingBanner ? 0.7 : 1,
+                                }}
                             >
-                                <Trash2 size={15} /> Remove
-                            </Button>
-                        )}
+                                <Upload size={16} />
+                                {uploadingBanner ? 'Uploading...' : (album.hero_image_url ? 'Change Banner' : 'Upload Banner')}
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    hidden
+                                    disabled={uploadingBanner}
+                                    onChange={handleBannerUpload}
+                                />
+                            </label>
+                            {album.hero_image_url && (
+                                <Button
+                                    variant="outline"
+                                    onClick={handleRemoveBanner}
+                                    disabled={uploadingBanner}
+                                    style={{ color: '#ef4444', borderColor: '#fca5a5' }}
+                                >
+                                    <Trash2 size={15} /> Remove
+                                </Button>
+                            )}
+                        </div>
                     </div>
-                </div>
-                {album.hero_image_url && (
-                    <div style={{
-                        position: 'relative',
-                        marginTop: '1rem',
-                        borderRadius: '10px',
-                        overflow: 'hidden',
-                        height: '150px',
-                        background: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)'
-                    }}>
-                        <img
-                            src={album.hero_image_url}
-                            alt="Album banner preview"
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                        />
+                    {album.hero_image_url && (
                         <div style={{
-                            position: 'absolute',
-                            inset: 0,
-                            background: 'linear-gradient(to top, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.15) 100%)'
-                        }} />
-                    </div>
-                )}
-            </section>
+                            position: 'relative',
+                            marginTop: '1rem',
+                            borderRadius: '10px',
+                            overflow: 'hidden',
+                            height: '150px',
+                            background: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)'
+                        }}>
+                            <img
+                                src={album.hero_image_url}
+                                alt="Album banner preview"
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            />
+                            <div style={{
+                                position: 'absolute',
+                                inset: 0,
+                                background: 'linear-gradient(to top, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.15) 100%)'
+                            }} />
+                        </div>
+                    )}
+                </section>
             )}
 
             {/* Upload & Gallery Tab */}
             {activeEditTab === 'photos' && (
-            <>
-            <section className="upload-section-card">
-                <div className="section-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ background: 'var(--bg-tertiary)', padding: '0.5rem', borderRadius: '50%' }}>
-                            <Upload size={24} color="var(--primary-blue)" />
+                <>
+                    <section className="upload-section-card">
+                        <div className="section-header">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <div style={{ background: 'var(--bg-tertiary)', padding: '0.5rem', borderRadius: '50%' }}>
+                                    <Upload size={24} color="var(--primary-blue)" />
+                                </div>
+                                <div>
+                                    <h2>{t('album_add_photos')}</h2>
+                                    <p>Drag and drop your files or click to select</p>
+                                </div>
+                            </div>
                         </div>
-                        <div>
-                            <h2>{t('album_add_photos')}</h2>
-                            <p>Drag and drop your files or click to select</p>
-                        </div>
-                    </div>
-                </div>
-                <PhotoUpload albumId={album.id} onUploadComplete={fetchAlbumDetails} />
-            </section>
+                        <PhotoUpload albumId={album.id} onUploadComplete={fetchAlbumDetails} />
+                    </section>
 
-            {/* Photos Grid Section */}
-            <section className="photos-section">
-                <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h2>{t('album_gallery')} ({photos.length})</h2>
-                    {photos.length > 0 && (
-                        <Button
-                            variant="outline"
-                            onClick={handleDetectAllBibs}
-                            disabled={isDetecting}
-                            className="detect-bibs-btn"
-                            style={{ gap: '0.5rem' }}
-                        >
-                            {isDetecting ? (
-                                <>
-                                    <span className="spinner"></span> {t('album_detecting')}
-                                </>
+                    {/* Photos Grid Section */}
+                    <section className="photos-section">
+                        <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h2>{t('album_gallery')} ({photos.length})</h2>
+                            {photos.length > 0 && (
+                                <Button
+                                    variant="outline"
+                                    onClick={handleDetectAllBibs}
+                                    disabled={isDetecting}
+                                    className="detect-bibs-btn"
+                                    style={{ gap: '0.5rem' }}
+                                >
+                                    {isDetecting ? (
+                                        <>
+                                            <span className="spinner"></span> {t('album_detecting')}
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Upload size={16} /> {t('album_detect_bibs')}
+                                        </>
+                                    )}
+                                </Button>
+                            )}
+                        </div>
+
+                        {
+                            photos.length === 0 ? (
+                                <div className="empty-state">
+                                    <p>{t('album_no_photos')}</p>
+                                </div>
                             ) : (
                                 <>
-                                    <Upload size={16} /> {t('album_detect_bibs')}
-                                </>
-                            )}
-                        </Button>
-                    )}
-                </div>
-
-                {
-                    photos.length === 0 ? (
-                        <div className="empty-state">
-                            <p>{t('album_no_photos')}</p>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="album-manage-grid">
-                                {photos.slice(0, visiblePhotosCount).map(photo => (
-                                    <div key={photo.id} className="album-manage-item">
-                                        <div className="photo-image-container">
-                                            <img
-                                                src={photo.watermarked_url}
-                                                alt={photo.title}
-                                                className="manage-photo-img"
-                                            />
-                                            <div className="manage-overlay">
-                                                <Button
-                                                    variant="danger"
-                                                    size="sm"
-                                                    onClick={() => handleDeletePhoto(photo.id, photo.title)}
-                                                    className="delete-btn"
-                                                >
-                                                    <Trash2 size={14} style={{ marginRight: '4px' }} /> {t('delete')}
-                                                </Button>
-                                            </div>
-                                        </div>
-                                        {photo.bib_numbers && photo.bib_numbers.length > 0 && (
-                                            <div className="photo-bottom-info">
-                                                <div className="bib-tags">
-                                                    {photo.bib_numbers.map((bib, i) => (
-                                                        <span key={i} className="bib-tag">#{bib}</span>
-                                                    ))}
+                                    <div className="album-manage-grid">
+                                        {photos.slice(0, visiblePhotosCount).map(photo => (
+                                            <div key={photo.id} className="album-manage-item">
+                                                <div className="photo-image-container">
+                                                    <img
+                                                        src={photo.watermarked_url}
+                                                        alt={photo.title}
+                                                        className="manage-photo-img"
+                                                    />
+                                                    <div className="manage-overlay">
+                                                        <Button
+                                                            variant="danger"
+                                                            size="sm"
+                                                            onClick={() => handleDeletePhoto(photo.id, photo.title)}
+                                                            className="delete-btn"
+                                                        >
+                                                            <Trash2 size={14} style={{ marginRight: '4px' }} /> {t('delete')}
+                                                        </Button>
+                                                    </div>
                                                 </div>
+                                                {photo.bib_numbers && photo.bib_numbers.length > 0 && (
+                                                    <div className="photo-bottom-info">
+                                                        <div className="bib-tags">
+                                                            {photo.bib_numbers.map((bib, i) => (
+                                                                <span key={i} className="bib-tag">#{bib}</span>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
-                                        )}
+                                        ))}
                                     </div>
-                                ))}
-                            </div>
-                            {photos.length > visiblePhotosCount && (
-                                <div className="load-more-container">
-                                    <Button
-                                        variant="orange"
-                                        onClick={() => setVisiblePhotosCount(prev => prev + 24)}
-                                        className="load-more-btn"
-                                    >
-                                        Load More Photos
-                                    </Button>
-                                </div>
-                            )}
-                        </>
-                    )
-                }
-            </section>
-            </>
+                                    {photos.length > visiblePhotosCount && (
+                                        <div className="load-more-container">
+                                            <Button
+                                                variant="orange"
+                                                onClick={() => setVisiblePhotosCount(prev => prev + 24)}
+                                                className="load-more-btn"
+                                            >
+                                                Load More Photos
+                                            </Button>
+                                        </div>
+                                    )}
+                                </>
+                            )
+                        }
+                    </section>
+                </>
             )}
 
             {/* AI & Search Tab */}
             {activeEditTab === 'ai' && (
-            <>
-            {/* Selfie Face Lab (controlled from Admin Console -> Settings) */}
-            {selfieLabEnabled ? (
-                <AlbumFaceClassifier album={album} photos={photos} />
-            ) : (
-                <div className="empty-state" style={{ padding: '3rem 1.5rem', textAlign: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                    <p style={{ margin: 0, color: '#64748b', fontWeight: 500 }}>
-                        Selfie Face Classifier is currently disabled in Admin Settings.
-                    </p>
-                </div>
-            )}
-            </>
+                <>
+                    {/* Selfie Face Lab (controlled from Admin Console -> Settings) */}
+                    {selfieLabEnabled ? (
+                        <AlbumFaceClassifier album={album} photos={photos} />
+                    ) : (
+                        <div className="empty-state" style={{ padding: '3rem 1.5rem', textAlign: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                            <p style={{ margin: 0, color: '#64748b', fontWeight: 500 }}>
+                                Selfie Face Classifier is currently disabled in Admin Settings.
+                            </p>
+                        </div>
+                    )}
+                </>
             )}
 
             {/* Selected Cluster Modal */}

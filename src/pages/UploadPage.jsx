@@ -2,11 +2,13 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import PhotoUpload from '../components/PhotoUpload';
 import Button from '../components/ui/Button';
 
 const UploadPage = () => {
     const { user } = useAuth();
+    const { t } = useLanguage();
 
     // Data State
     const [albums, setAlbums] = useState([]);
@@ -96,23 +98,23 @@ const UploadPage = () => {
 
     return (
         <div style={{ padding: '2rem', maxWidth: '800px', margin: '0 auto' }}>
-            <h1 style={{ marginBottom: '2rem' }}>Upload Photos</h1>
+            <h1 style={{ marginBottom: '2rem' }}>{t('upload_page_title')}</h1>
 
             <div className="card" style={{ padding: '2rem' }}>
                 {loading ? (
-                    <p>Loading your albums...</p>
+                    <p>{t('upload_loading_albums')}</p>
                 ) : albums.length === 0 ? (
                     <div style={{ textAlign: 'center' }}>
-                        <p style={{ marginBottom: '1rem' }}>You need to create an album before you can upload photos.</p>
+                        <p style={{ marginBottom: '1rem' }}>{t('upload_need_album')}</p>
                         <Button onClick={() => window.location.href = '/photographer/albums/new'}>
-                            Create New Album
+                            {t('upload_create_album')}
                         </Button>
                     </div>
                 ) : (
                     <>
                         {/* Album Selection */}
                         <div className="input-group">
-                            <label className="input-label">Select Album</label>
+                            <label className="input-label">{t('upload_select_album')}</label>
                             <select
                                 className="input-field"
                                 value={selectedAlbumId}
@@ -130,15 +132,15 @@ const UploadPage = () => {
                         {selectedAlbumId && (
                             <div className="input-group" style={{ marginTop: '1rem', background: 'var(--bg-tertiary)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
                                 <label className="input-label" style={{ marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
-                                    <span>Pricing Package for this Album</span>
-                                    {savingPackage && <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)' }}>Saving...</span>}
+                                    <span>{t('upload_pricing_package')}</span>
+                                    {savingPackage && <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)' }}>{t('upload_saving')}</span>}
                                 </label>
                                 <select
                                     className="input-field"
                                     value={currentPackageId}
                                     onChange={(e) => handlePackageChange(e.target.value)}
                                 >
-                                    <option value="">-- No Package (Free / Contact) --</option>
+                                    <option value="">{t('upload_no_package')}</option>
                                     {packages.map(pkg => (
                                         <option key={pkg.id} value={pkg.id}>
                                             {pkg.name} - ${pkg.price}
@@ -146,7 +148,7 @@ const UploadPage = () => {
                                     ))}
                                 </select>
                                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.5rem' }}>
-                                    Applies to all photos in this album immediately.
+                                    {t('upload_package_hint')}
                                 </p>
                             </div>
                         )}
@@ -154,10 +156,10 @@ const UploadPage = () => {
                         {/* Upload Component */}
                         {selectedAlbumId && (
                             <div style={{ marginTop: '2rem' }}>
-                                <h3 style={{ marginBottom: '1rem', fontSize: '1.2rem' }}>Add Photos</h3>
+                                <h3 style={{ marginBottom: '1rem', fontSize: '1.2rem' }}>{t('upload_add_photos')}</h3>
                                 <PhotoUpload
                                     albumId={selectedAlbumId}
-                                    onUploadComplete={() => alert('Photos uploaded successfully!')}
+                                    onUploadComplete={() => alert(t('upload_success_alert'))}
                                 />
                             </div>
                         )}

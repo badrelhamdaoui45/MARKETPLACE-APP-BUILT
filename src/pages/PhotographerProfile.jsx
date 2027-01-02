@@ -2,18 +2,21 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Button from '../components/ui/Button';
-import { ArrowLeft, ArrowRight, Camera, Images, Phone, Globe, Pencil, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Images, Phone, Globe, Pencil, Loader2, Search, X } from 'lucide-react';
 
 const PhotographerProfile = () => {
     const { name } = useParams();
     const { user, profile: authProfile, refreshProfile } = useAuth();
+    const { t } = useLanguage();
     const [photographer, setPhotographer] = useState(null);
     const [albums, setAlbums] = useState([]);
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState({ albumCount: 0, photoCount: 0 });
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
     const [uploadingBanner, setUploadingBanner] = useState(false);
+    const [albumSearch, setAlbumSearch] = useState('');
     const avatarInputRef = useRef(null);
     const bannerInputRef = useRef(null);
 
@@ -203,7 +206,7 @@ const PhotographerProfile = () => {
                     margin: '0 auto 1.5rem',
                     animation: 'spin 1s linear infinite'
                 }}></div>
-                <p style={{ color: 'var(--text-secondary)', fontWeight: '600' }}>Loading photographer profile...</p>
+                <p style={{ color: 'var(--text-secondary)', fontWeight: '600' }}>{t('profile_loading')}</p>
                 <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
         );
@@ -221,10 +224,10 @@ const PhotographerProfile = () => {
                     <div style={{ width: '80px', height: '80px', background: '#fee2e2', color: '#ef4444', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
                         <Camera size={40} />
                     </div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800', marginBottom: '1rem' }}>Creator not found</h2>
-                    <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>The profile you are looking for might have been moved or renamed.</p>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800', marginBottom: '1rem' }}>{t('profile_not_found')}</h2>
+                    <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>{t('profile_not_found_desc')}</p>
                     <Link to="/albums">
-                        <Button variant="orange" style={{ width: '100%', background: '#F5A623', color: '#0A162B', border: 'none', fontWeight: 800 }}>Explore Marketplace</Button>
+                        <Button variant="orange" style={{ width: '100%', background: '#F5A623', color: '#0A162B', border: 'none', fontWeight: 800 }}>{t('profile_explore')}</Button>
                     </Link>
                 </div>
             </div>
@@ -348,22 +351,72 @@ const PhotographerProfile = () => {
             {/* Albums Section */}
             <div className="albums-section-container">
                 <div className="section-header">
-                    <h2 className="section-title">Published Albums</h2>
                     <Link to="/albums" className="back-to-market">
-                        <span className="icon"><ArrowLeft size={18} /></span> Albums
+                        <ArrowLeft size={16} strokeWidth={2.5} />
+                        <span>{t('profile_back_albums')}</span>
                     </Link>
+                    <h2 className="section-title">{t('profile_our_albums')}</h2>
                 </div>
 
-                {albums.length === 0 ? (
-                    <div className="empty-state">
-                        <div className="empty-icon"><Images size={64} strokeWidth={1} /></div>
-                        <p className="empty-text">
-                            This photographer hasn't published any albums yet.
-                        </p>
+                {albums.length > 0 && (
+                    <div className="profile-album-search-wrap">
+                        <div className="profile-album-search-box">
+                            <Search size={18} className="profile-search-icon" />
+                            <input
+                                type="text"
+                                placeholder={t('profile_search_albums')}
+                                value={albumSearch}
+                                onChange={(e) => setAlbumSearch(e.target.value)}
+                                className="profile-album-search-input"
+                            />
+                            {albumSearch && (
+                                <button
+                                    type="button"
+                                    className="profile-search-clear"
+                                    onClick={() => setAlbumSearch('')}
+                                    aria-label="Clear search"
+                                >
+                                    <X size={16} />
+                                </button>
+                            )}
+                        </div>
                     </div>
-                ) : (
+                )}
+
+                {(() => {
+                    const q = albumSearch.trim().toLowerCase();
+                    const visibleAlbums = q
+                        ? albums.filter(a =>
+                            (a.title || '').toLowerCase().includes(q) ||
+                            (a.description || '').toLowerCase().includes(q)
+                        )
+                        : albums;
+
+                    if (albums.length === 0) {
+                        return (
+                            <div className="empty-state">
+                                <div className="empty-icon"><Images size={64} strokeWidth={1} /></div>
+                                <p className="empty-text">
+                                    {t('profile_no_albums')}
+                                </p>
+                            </div>
+                        );
+                    }
+
+                    if (visibleAlbums.length === 0) {
+                        return (
+                            <div className="empty-state">
+                                <div className="empty-icon"><Search size={48} strokeWidth={1.2} /></div>
+                                <p className="empty-text">
+                                    {t('profile_no_match')} "{albumSearch}".
+                                </p>
+                            </div>
+                        );
+                    }
+
+                    return (
                     <div className="profile-albums-grid">
-                        {albums.map(album => (
+                        {visibleAlbums.map(album => (
                             <Link
                                 key={album.id}
                                 to={`/albums/${encodeURIComponent(photographer.full_name)}/${encodeURIComponent(album.slug || album.title)}`}
@@ -410,14 +463,15 @@ const PhotographerProfile = () => {
                                     <div className="album-card-info">
                                         <h3 className="album-title">{album.title}</h3>
                                         <p className="album-desc">
-                                            {album.description || 'Professional collection'}
+                                            {album.description || t('profile_default_desc')}
                                         </p>
                                     </div>
                                 </div>
                             </Link>
                         ))}
                     </div>
-                )}
+                    );
+                })()}
             </div>
 
             <style>{`
@@ -661,11 +715,130 @@ const PhotographerProfile = () => {
                 }
 
                 .section-header {
+                    position: relative;
                     display: flex;
-                    justify-content: space-between;
+                    justify-content: center;
                     align-items: center;
                     margin-bottom: var(--spacing-xl);
                     width: 100%;
+                }
+
+                .section-header .back-to-market {
+                    position: absolute;
+                    left: 0;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.45rem;
+                    background: #F5A623;
+                    color: #0A162B;
+                    padding: 0.55rem 1.1rem;
+                    border-radius: 6px;
+                    font-family: 'Montserrat', sans-serif;
+                    font-size: 0.82rem;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                    text-decoration: none;
+                    line-height: 1;
+                    transition: background 0.18s ease, color 0.18s ease;
+                }
+
+                .section-header .back-to-market:hover {
+                    background: #D98C10;
+                    color: #ffffff;
+                }
+
+                .profile-album-search-wrap {
+                    display: flex;
+                    justify-content: center;
+                    margin-bottom: 1.75rem;
+                    width: 100%;
+                }
+
+                .profile-album-search-box {
+                    position: relative;
+                    width: 100%;
+                    max-width: 440px;
+                    display: flex;
+                    align-items: center;
+                }
+
+                .profile-search-icon {
+                    position: absolute;
+                    left: 0.9rem;
+                    color: #94a3b8;
+                    pointer-events: none;
+                }
+
+                .profile-album-search-input {
+                    width: 100%;
+                    padding: 0.7rem 2.5rem 0.7rem 2.85rem !important;
+                    border: 1.5px solid #cbd5e1;
+                    border-radius: 8px;
+                    font-size: 0.95rem;
+                    color: #0A162B;
+                    background: #ffffff;
+                    outline: none;
+                    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+                }
+
+                .profile-album-search-input:focus {
+                    border-color: #F5A623;
+                    box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.15);
+                }
+
+                .profile-search-clear {
+                    position: absolute;
+                    right: 0.75rem;
+                    background: transparent;
+                    border: none;
+                    color: #94a3b8;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 0.2rem;
+                }
+
+                .profile-search-clear:hover {
+                    color: #0A162B;
+                }
+
+                .section-header .section-title {
+                    margin: 0;
+                    text-align: center;
+                }
+
+                @media (max-width: 768px) {
+                    .section-header {
+                        flex-direction: row;
+                        justify-content: space-between;
+                        align-items: center;
+                        gap: 0.75rem;
+                        margin-bottom: 1.15rem;
+                    }
+
+                    .section-header .back-to-market {
+                        position: static;
+                        transform: none;
+                        padding: 0.5rem 0.85rem;
+                        font-size: 0.74rem;
+                        flex-shrink: 0;
+                    }
+
+                    .section-header .section-title {
+                        font-size: 1.15rem;
+                        text-align: center;
+                        flex: 1;
+                        margin: 0;
+                    }
+
+                    .profile-album-search-wrap {
+                        margin-bottom: 1.25rem;
+                    }
                 }
 
                 .section-title {
@@ -749,15 +922,18 @@ const PhotographerProfile = () => {
                 }
 
                 .album-title {
-                    font-size: var(--font-size-xl);
-                    margin-bottom: var(--spacing-xs);
+                    font-size: 0.98rem;
+                    font-weight: 800;
+                    line-height: 1.25;
+                    margin: 0 0 0.25rem 0;
                     color: var(--text-primary);
                 }
 
                 .album-desc {
                     color: var(--text-secondary);
-                    font-size: var(--font-size-sm);
-                    margin-bottom: var(--spacing-lg);
+                    font-size: 0.78rem;
+                    line-height: 1.35;
+                    margin-bottom: 0.4rem;
                     display: -webkit-box;
                     -webkit-line-clamp: 2;
                     -webkit-box-orient: vertical;
@@ -834,9 +1010,26 @@ const PhotographerProfile = () => {
                         gap: var(--spacing-lg);
                     }
                     .profile-albums-grid {
-                        column-count: 1;
-                        column-gap: 0;
-                        margin-top: 1.5rem;
+                        column-count: 2;
+                        column-gap: 0.75rem;
+                        margin-top: 1.25rem;
+                    }
+
+                    .profile-album-card {
+                        margin-bottom: 0.75rem;
+                    }
+
+                    .album-card-info {
+                        padding: 0.65rem 0.7rem;
+                    }
+
+                    .album-title {
+                        font-size: 0.85rem;
+                    }
+
+                    .album-desc {
+                        font-size: 0.72rem;
+                        margin-bottom: 0;
                     }
                 }
             `}</style>

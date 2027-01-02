@@ -3,8 +3,10 @@ import React, { useState } from 'react';
 import { Mail, Send, MapPin, Phone, MessageSquare } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Toast from '../components/ui/Toast';
+import { useLanguage } from '../context/LanguageContext';
 
 const Contact = () => {
+    const { t } = useLanguage();
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -16,7 +18,7 @@ const Contact = () => {
     const handleSubmit = (e) => {
         e.preventDefault();
         // Simulate form submission
-        setStatus({ message: 'Message sent successfully! We will get back to you soon.', type: 'success' });
+        setStatus({ message: t('contact_success'), type: 'success' });
         setFormData({ name: '', email: '', subject: '', message: '' });
     };
 
@@ -28,8 +30,8 @@ const Contact = () => {
     return (
         <div className="contact-container">
             <div className="contact-header">
-                <h1>Contact Us</h1>
-                <p>Have questions? We're here to help you revolutionize your sports photo management.</p>
+                <h1>{t('contact_title')}</h1>
+                <p>{t('contact_subtitle')}</p>
             </div>
 
             <div className="contact-grid">
@@ -37,7 +39,7 @@ const Contact = () => {
                     <div className="info-card">
                         <div className="info-icon"><Mail size={24} /></div>
                         <div className="info-text">
-                            <h3>Email Us</h3>
+                            <h3>{t('contact_email_us')}</h3>
                             <p>support@capturerun.com</p>
                             <p>sales@capturerun.com</p>
                         </div>
@@ -46,16 +48,16 @@ const Contact = () => {
                     <div className="info-card">
                         <div className="info-icon"><MessageSquare size={24} /></div>
                         <div className="info-text">
-                            <h3>Live Chat</h3>
-                            <p>Available Mon-Fri</p>
-                            <p>9am - 6pm EST</p>
+                            <h3>{t('contact_live_chat')}</h3>
+                            <p>{t('contact_chat_days')}</p>
+                            <p>{t('contact_chat_hours')}</p>
                         </div>
                     </div>
 
                     <div className="info-card">
                         <div className="info-icon"><MapPin size={24} /></div>
                         <div className="info-text">
-                            <h3>Address</h3>
+                            <h3>{t('contact_address')}</h3>
                             <p>123 Photography Lane</p>
                             <p>Creative District, NY 10001</p>
                         </div>
@@ -65,7 +67,7 @@ const Contact = () => {
                 <div className="contact-form-wrapper">
                     <form className="contact-form" onSubmit={handleSubmit}>
                         <div className="form-group">
-                            <label>Full Name</label>
+                            <label>{t('contact_full_name')}</label>
                             <input
                                 type="text"
                                 name="name"
@@ -77,7 +79,7 @@ const Contact = () => {
                         </div>
 
                         <div className="form-group">
-                            <label>Email Address</label>
+                            <label>{t('contact_email_address')}</label>
                             <input
                                 type="email"
                                 name="email"
@@ -89,24 +91,24 @@ const Contact = () => {
                         </div>
 
                         <div className="form-group">
-                            <label>Subject</label>
+                            <label>{t('contact_subject')}</label>
                             <input
                                 type="text"
                                 name="subject"
                                 value={formData.subject}
                                 onChange={handleChange}
-                                placeholder="How can we help?"
+                                placeholder={t('contact_subject_placeholder')}
                                 required
                             />
                         </div>
 
                         <div className="form-group">
-                            <label>Message</label>
+                            <label>{t('contact_message')}</label>
                             <textarea
                                 name="message"
                                 value={formData.message}
                                 onChange={handleChange}
-                                placeholder="Your message..."
+                                placeholder={t('contact_message_placeholder')}
                                 rows="5"
                                 required
                             ></textarea>
@@ -114,7 +116,7 @@ const Contact = () => {
 
                         <Button type="submit" className="action-btn submit-btn">
                             <Send size={20} />
-                            Send Message
+                            {t('contact_send_btn')}
                         </Button>
                     </form>
                 </div>

@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { X, ExternalLink, Sparkles } from 'lucide-react';
 import Button from './ui/Button';
+import { getVisitorGeo, matchesPopupTargeting } from '../utils/geo';
 
 /**
  * DynamicPopup Component
@@ -47,16 +48,28 @@ const DynamicPopup = ({ type = 'announcement', placeholders = {}, albumId = null
                 }
 
                 // Fallback to global type ONLY if no albumId was provided (e.g. site-wide announcements)
-                const { data, error } = await query
+                const { data: candidates, error } = await query
                     .eq('type', type)
                     .is('album_id', null)
-                    .limit(1)
-                    .maybeSingle();
+                    .limit(15);
 
-                if (error || !data) return;
+                if (error || !candidates || candidates.length === 0) return;
 
-                setPopupContent(processContent(data, placeholders));
-                triggerDisplay(data.display_delay);
+                // Only call /api/geo if at least one active popup defines geo/IP targeting
+                const needsGeo = candidates.some(
+                    (p) =>
+                        (Array.isArray(p.target_countries) && p.target_countries.length > 0) ||
+                        (Array.isArray(p.target_cities) && p.target_cities.length > 0) ||
+                        (Array.isArray(p.target_ips) && p.target_ips.length > 0)
+                );
+
+                const geo = needsGeo ? await getVisitorGeo() : null;
+                const matched = candidates.find((p) => matchesPopupTargeting(p, geo));
+
+                if (!matched) return;
+
+                setPopupContent(processContent(matched, placeholders));
+                triggerDisplay(matched.display_delay);
 
             } catch (err) {
                 console.error('Error fetching dynamic popup:', err);
